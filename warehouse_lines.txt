@@ -1,0 +1,49 @@
+220:    warehouses: "إدارة المخازن",
+315:    warehouses: "Warehouse Management",
+366:  const [warehouses, setWarehouses] = useState<any[]>([]);
+378:    const qW = query(collection(db, "warehouses"), orderBy("name", "asc"));
+382:    }, (error) => handleFirestoreError(error, OperationType.GET, "warehouses"));
+408:        const warehouseRef = doc(db, "warehouses", editingId);
+416:        await addDoc(collection(db, "warehouses"), { 
+425:      handleFirestoreError(err, editingId ? OperationType.UPDATE : OperationType.CREATE, "warehouses");
+441:      await deleteDoc(doc(db, "warehouses", id));
+444:      handleFirestoreError(err, OperationType.DELETE, "warehouses/" + id);
+454:  const filteredWarehouses = warehouses.filter(w => 
+468:              {t.warehouses}
+471:              {warehouses.length} {lang === 'ar' ? 'مخزن مسجل' : 'Registered Warehouses'}
+574:                {lang === 'ar' ? 'أصناف المخزن:' : 'Warehouse Products:'} {warehouses.find(w => w.id === viewedWarehouseId)?.name}
+621:        {warehouses.length === 0 && !loading && (
+624:             <p className="text-sm text-slate-400 font-black uppercase tracking-[0.2em]">{lang === 'ar' ? 'لا توجد مخازن مضافة' : 'No warehouses found'}</p>
+947:const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onManageTab?: (tab: 'warehouses' | 'categories') => void }) => {
+951:  const [warehouses, setWarehouses] = useState<any[]>([]);
+1103:    const unsubW = onSnapshot(query(collection(db, "warehouses"), orderBy("name", "asc")), (snapshot) => {
+1119:      const warehouse = warehouses.find(w => w.id === whId);
+1418:                  <button type="button" onClick={() => { onManageTab?.('warehouses'); window.scrollTo({top:0, behavior:'smooth'}); }} className="text-[10px] text-indigo-500 font-bold hover:underline">
+1426:                      {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+1471:                              const docRef = await addDoc(collection(db, "warehouses"), { 
+1481:                              handleFirestoreError(err, OperationType.CREATE, "warehouses");
+1552:            {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+1788:  const [warehouses, setWarehouses] = useState<any[]>([]);
+1828:    const unsubWarehouses = onSnapshot(collection(db, "warehouses"), (snapshot) => {
+2514:      const collections = ["users", "warehouses", "categories", "products", "safes", "sales", "purchases", "invoices", "transactions"];
+2914:  const [tab, setTab] = useState<'products' | 'warehouses' | 'categories' | 'transfers' | 'adjustments' | 'movements'>('products');
+2979:          id="tab-warehouses"
+2980:          onClick={() => { console.log("Tab: warehouses"); setTab('warehouses'); }}
+2981:          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'warehouses' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+3016:      {tab === 'warehouses' && <WarehousesManager lang={lang} />}
+3027:  const [warehouses, setWarehouses] = useState<any[]>([]);
+3038:    const unsubW = onSnapshot(collection(db, "warehouses"), snap => setWarehouses(snap.docs.map(d => ({id: d.id, ...d.data()}))));
+3069:      const targetWh = warehouses.find(w => w.id === toWh);
+3094:        fromWhName: warehouses.find(w => w.id === fromWh)?.name || "",
+3138:              {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+3152:              {warehouses.filter(w => w.id !== fromWh).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+3221:  const [warehouses, setWarehouses] = useState<any[]>([]);
+3233:    const unsubW = onSnapshot(collection(db, "warehouses"), snap => setWarehouses(snap.docs.map(d => ({id: d.id, ...d.data()}))));
+3264:        warehouseName: warehouses.find(w => w.id === selectedWhId)?.name || "",
+3295:              {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+3390:          <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1 ml-11">Complete activity log across all warehouses</p>
+7364:  const [warehouses, setWarehouses] = useState<any[]>([]);
+7371:    const collectionsList = ["sales", "purchases", "expenses", "products", "customers", "suppliers", "users", "warehouses"];
+7382:        if (col === "warehouses") setWarehouses(data);
+7617:               {warehouses.map(wh => {
+8103:                {t.warehouses}

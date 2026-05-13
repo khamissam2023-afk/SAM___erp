@@ -1,0 +1,8 @@
+7:  LayoutDashboard, 
+2212:         <LayoutDashboard size={28} className="text-indigo-500"/>
+2618:          { id: 'interface', name: lang === 'ar' ? 'واجهة النظام' : 'Interface', icon: <LayoutDashboard size={14}/> },
+7097:          { id: 'overview', name: lang === 'ar' ? 'نظرة عامة' : 'Overview', icon: <LayoutDashboard size={14}/> },
+7881:              { id: 'general', name: lang === 'ar' ? 'نظرة عامة' : 'General Stats', icon: <LayoutDashboard size={16}/>, color: 'indigo' },
+7919:function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, companyName, onSettingsUpdate, logoTimestamp, logoError, setLogoError, backgroundImage }: { lang: 'ar' | 'en', onLogout: () => void, logo: string, onLogoUpdate: (path: string) => void, user: User | null, systemUser: SystemUser | null, companyName: string, onSettingsUpdate: (name: string, currency: string) => void, logoTimestamp: number, logoError: boolean, setLogoError: (val: boolean) => void, backgroundImage: string | null }) {
+8498:          <LayoutDashboard size={20}/>
+8813:    <Dashboard 

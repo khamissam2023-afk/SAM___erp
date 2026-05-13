@@ -1,0 +1,23 @@
+86:  addDoc, 
+155:    await addDoc(collection(db, "system_logs"), {
+417:        await addDoc(collection(db, "warehouses"), { 
+698:        await addDoc(collection(db, "safes"), { 
+850:        await addDoc(collection(db, "categories"), { 
+1095:            await addDoc(collection(db, "products"), data);
+1183:        await addDoc(collection(db, "products"), {
+1415:                              const docRef = await addDoc(collection(db, "categories"), { 
+1493:                              const docRef = await addDoc(collection(db, "warehouses"), { 
+1867:      await addDoc(collection(db, "users"), { 
+3100:        await addDoc(collection(db, "products"), {
+3122:      await addDoc(collection(db, "stock_transfers"), transferData);
+3125:      await addDoc(collection(db, "stock_movements"), {
+3282:      await addDoc(collection(db, "stock_movements"), {
+3698:      await addDoc(collection(db, "held_sales"), {
+5109:      await addDoc(collection(db, "suppliers"), {
+5156:      await addDoc(collection(db, "supplierPayments"), {
+5564:        await addDoc(collection(db, "customers"), {
+5632:      await addDoc(collection(db, "customerPayments"), {
+6207:        await addDoc(collection(db, "suppliers"), {
+6232:        await addDoc(collection(db, "purchases"), { 
+6629:      await addDoc(collection(db, "expenses"), {
+6988:      await addDoc(collection(db, "fin_accounts"), newAccount);

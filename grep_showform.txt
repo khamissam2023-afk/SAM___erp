@@ -1,0 +1,15 @@
+3509:  const [showForm, setShowForm] = useState(false);
+4349:            if (showForm) resetForm();
+4354:          {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (
+4360:      {!showForm && (
+4379:      {showForm && (
+4759:      {!showForm && (
+6120:  const [showForm, setShowForm] = useState(false);
+6319:            if (showForm) resetForm();
+6324:          {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (
+6330:      {showForm && (
+6581:  const [showForm, setShowForm] = useState(false);
+6683:          onClick={() => setShowForm(!showForm)}
+6686:          {showForm ? <X size={18}/> : <Plus size={18}/>}
+6687:          {showForm ? (lang === 'ar' ? 'إلغاء' : 'Cancel') : (lang === 'ar' ? 'إضافة مصروف' : 'New Expense')}
+6719:      {showForm && (

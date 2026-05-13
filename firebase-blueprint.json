@@ -1,0 +1,380 @@
+{
+  "entities": {
+    "warehouse": {
+      "title": "Warehouse",
+      "description": "Storehouse for products",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "location": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "category": {
+      "title": "Category",
+      "description": "Product classification",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "product": {
+      "title": "Product",
+      "description": "Inventory item",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "serialNo": { "type": "string" },
+        "barcode": { "type": "string" },
+        "name": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "offerPrice": { "type": "number" },
+        "offerExpiry": { "type": "string", "format": "date-time" },
+        "quantity": { "type": "integer" },
+        "color": { "type": "string" },
+        "size": { "type": "string" },
+        "description": { "type": "string" },
+        "imagePath": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "warehouseId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "sales_return": {
+      "title": "Sales Return",
+      "description": "Returned sales transaction",
+      "type": "object",
+      "properties": {
+        "invoiceNo": { "type": "string" },
+        "customerName": { "type": "string" },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "amount": { "type": "number" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNo", "total"]
+    },
+    "stock_transfer": {
+      "title": "Stock Transfer",
+      "description": "Inventory movement between warehouses",
+      "type": "object",
+      "properties": {
+        "productName": { "type": "string" },
+        "productId": { "type": "string" },
+        "fromWhId": { "type": "string" },
+        "fromWhName": { "type": "string" },
+        "toWhId": { "type": "string" },
+        "toWhName": { "type": "string" },
+        "quantity": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "stock_movement": {
+      "title": "Stock Movement",
+      "description": "Unified log for all inventory changes",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "fromWarehouseId": { "type": "string" },
+        "fromWarehouseName": { "type": "string" },
+        "toWarehouseId": { "type": "string" },
+        "toWarehouseName": { "type": "string" },
+        "quantity": { "type": "number" },
+        "type": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "supplier_payment": {
+      "title": "Supplier Payment",
+      "description": "Payment made to a supplier",
+      "type": "object",
+      "properties": {
+        "supplierId": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "paymentMethod": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "activity": {
+      "title": "Activity",
+      "description": "User activity log",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "safe": {
+      "title": "Safe",
+      "description": "Cash or bank account",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "balance": { "type": "number" },
+        "currency": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "sale": {
+      "title": "Sale",
+      "description": "Sales invoice",
+      "type": "object",
+      "properties": {
+        "invoiceNo": { "type": "string" },
+        "customerName": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNo", "total", "customerName"]
+    },
+    "purchase": {
+      "title": "Purchase",
+      "description": "Purchase order",
+      "type": "object",
+      "properties": {
+        "orderNo": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNo"]
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Application settings",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string" },
+        "currency": { "type": "string" },
+        "logoPath": { "type": "string" },
+        "printers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "type": { "type": "string", "enum": ["80mm", "58mm"] },
+              "showLogo": { "type": "boolean" },
+              "headerText": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "customer": {
+      "title": "Customer",
+      "description": "Store customer details",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "country": { "type": "string" },
+        "province": { "type": "string" },
+        "city": { "type": "string" },
+        "street": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "expense": {
+      "title": "Expense",
+      "description": "General business expense",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "amount", "date"]
+    },
+    "supplier": {
+      "title": "Supplier",
+      "description": "Store supplier details",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "held_sale": {
+      "title": "Held Sale",
+      "description": "Parked transaction to be resumed later",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string" },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "user": {
+      "title": "User",
+      "description": "System user",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "role": { "type": "string" }
+      },
+      "required": ["username"]
+    },
+    "fiscal_year": {
+      "title": "Fiscal Year",
+      "description": "Maintains accounting periods",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "isClosed": { "type": "boolean" },
+        "allowEditingPrevious": { "type": "boolean" }
+      },
+      "required": ["name", "startDate", "endDate"]
+    },
+    "account": {
+      "title": "Account",
+      "description": "Chart of accounts entry",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["assets", "liabilities", "revenue", "expenses"] },
+        "parentCode": { "type": "string" },
+        "isSystemAccount": { "type": "boolean" }
+      },
+      "required": ["code", "name", "type"]
+    },
+    "tax_settings": {
+      "title": "Tax Settings",
+      "description": "VAT and taxation settings",
+      "type": "object",
+      "properties": {
+        "isEnabled": { "type": "boolean" },
+        "rate": { "type": "number" },
+        "taxableAccountCodes": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["isEnabled"]
+    },
+    "invoice_settings": {
+      "title": "Invoice Settings",
+      "description": "Configuration for invoices and documents",
+      "type": "object",
+      "properties": {
+        "termsAndConditions": { "type": "string" },
+        "sequences": {
+          "type": "object",
+          "properties": {
+            "sales": { "type": "integer" },
+            "purchases": { "type": "integer" },
+            "receipts": { "type": "integer" },
+            "payments": { "type": "integer" }
+          }
+        },
+        "invoiceLayout": {
+          "type": "object",
+          "properties": {
+            "showHeader": { "type": "boolean" },
+            "footerText": { "type": "string" }
+          }
+        }
+      },
+      "required": ["sequences"]
+    },
+    "fin_account": {
+      "title": "Financial Account",
+      "description": "Bank account or cash safe",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["cash", "bank", "other"] },
+        "balance": { "type": "number" },
+        "currency": { "type": "string" },
+        "initialBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "type"]
+    },
+    "fin_transaction": {
+      "title": "Financial Transaction",
+      "description": "Voucher or transfer",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["receipt", "payment", "transfer"] },
+        "amount": { "type": "number" },
+        "accountId": { "type": "string" },
+        "toAccountId": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "amount", "accountId"]
+    },
+    "system_log": {
+      "title": "System Log",
+      "description": "Audit logs for system actions",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "details": { "type": "string" },
+        "entity": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "userId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/warehouses/{id}": { "schema": "warehouse", "description": "Manage warehouses" },
+    "/categories/{id}": { "schema": "category", "description": "Manage categories" },
+    "/products/{id}": { "schema": "product", "description": "Manage products" },
+    "/safes/{id}": { "schema": "safe", "description": "Manage safes" },
+    "/fin_accounts/{id}": { "schema": "fin_account", "description": "Financial accounts and safes" },
+    "/fin_transactions/{id}": { "schema": "fin_transaction", "description": "Financial records" },
+    "/system_logs/{id}": { "schema": "system_log", "description": "Audit log records" },
+    "/sales/{id}": { "schema": "sale", "description": "Manage sales" },
+    "/sales_returns/{id}": { "schema": "sales_return", "description": "Manage sales returns" },
+    "/purchases/{id}": { "schema": "purchase", "description": "Manage purchases" },
+    "/stock_transfers/{id}": { "schema": "stock_transfer", "description": "Log of stock transfers" },
+    "/stock_movements/{id}": { "schema": "stock_movement", "description": "Unified inventory movement log" },
+    "/supplierPayments/{id}": { "schema": "supplier_payment", "description": "Supplier payment records" },
+    "/activities/{id}": { "schema": "activity", "description": "User activities" },
+    "/settings/config": { "schema": "settings", "description": "App settings" },
+    "/fiscal_years/{id}": { "schema": "fiscal_year", "description": "Manage fiscal years" },
+    "/accounts/{id}": { "schema": "account", "description": "Chart of accounts" },
+    "/tax_settings/config": { "schema": "tax_settings", "description": "VAT settings" },
+    "/invoice_settings/config": { "schema": "invoice_settings", "description": "Invoice and document settings" },
+    "/users/{id}": { "schema": "user", "description": "App users" },
+    "/customers/{id}": { "schema": "customer", "description": "Manage customers" },
+    "/suppliers/{id}": { "schema": "supplier", "description": "Manage suppliers" },
+    "/expenses/{id}": { "schema": "expense", "description": "Manage business expenses" },
+    "/held_sales/{id}": { "schema": "held_sale", "description": "Parked transactions" }
+  }
+}
