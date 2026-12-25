@@ -1,0 +1,40 @@
+{
+  "appId": "com.samerp.desktop",
+  "productName": "SAM ERP",
+  "copyright": "Copyright © 2026 SAM ERP",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/pwa-512x512.png",
+    "artifactName": "${productName}-${version}-x64.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "SAM ERP",
+    "runAfterFinish": true,
+    "perMachine": false,
+    "artifactName": "${productName}-Setup-${version}-x64.${ext}"
+  },
+  "portable": {
+    "artifactName": "${productName}-Portable-${version}-x64.${ext}"
+  }
+}

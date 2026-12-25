@@ -2,5 +2,7 @@
   "name": "SAM ERP",
   "description": "نظام إدارة متكامل (ERP) يدعم المبيعات والمخازن وإدارة المستخدمين والصلاحيات.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

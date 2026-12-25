@@ -73,7 +73,19 @@ import {
   Delete,
   Hash,
   XCircle,
-  User as UserIcon
+  User as UserIcon,
+  Eye,
+  Send,
+  Receipt,
+  Lock,
+  Unlock,
+  Menu,
+  Laptop,
+  Command,
+  Maximize2,
+  Minimize2,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { 
@@ -107,7 +119,8 @@ import {
   serverTimestamp,
   increment,
   runTransaction,
-  writeBatch
+  writeBatch,
+  limit
 } from "firebase/firestore";
 import { 
   signInWithPopup, 
@@ -119,6 +132,52 @@ import {
 } from "firebase/auth";
 import type { User } from "firebase/auth";
 import { db, auth, googleProvider } from "./lib/firebase";
+import {
+  ROLE_DEFINITIONS,
+  ACCENT_COLOR_HEX,
+  getDefaultUserSettings,
+  getRoleDefinition,
+  getRoleLabel,
+  normalizeRole,
+  sanitizeUserSettings,
+  type UserSettings,
+} from "./lib/userSettings";
+import { UserSettingsPanel } from "./components/UserSettingsPanel";
+import { PartnersManager } from "./components/PartnersManager";
+import { CompanyLogoModal, compressLogoFile, getLogoSrc } from "./components/CompanyLogoModal";
+import {
+  DocumentPreviewModal,
+  type PreviewInvoiceData,
+  type PrintPaperFormat,
+} from "./components/DocumentPreviewModal";
+import { ReportsCenter } from "./components/ReportsCenter";
+import { CustomersExcelSheet } from "./components/CustomersExcelSheet";
+import { HeldInvoicesSection } from "./components/HeldInvoicesSection";
+import { ErpExcelSheet, type ExcelColumn, type ExcelSheetTab } from "./components/ErpExcelSheet";
+import { FinancialAccountsSection } from "./components/FinancialAccountsSection";
+import { MobileNavDrawer } from "./components/MobileNavDrawer";
+import { MainSidebar } from "./components/MainSidebar";
+import {
+  HybridDesktopView,
+  PWAInstallButton,
+  OfflineIndicator,
+  DesktopCommandPalette,
+  type CommandPaletteItem,
+} from "./components/HybridDesktopView";
+import {
+  applyHybridNetworkMode,
+  forceCloudSyncNow,
+  loadHybridPrefs,
+  requestPersistentStorage,
+  saveHybridPrefs,
+  subscribeLocalFirstSyncStatus,
+  type HybridPreferences,
+  type LocalFirstSyncStatus,
+} from "./lib/hybridEngine";
+import {
+  deleteSaleAndRestoreStock,
+  buildPreviewInvoiceFromSale,
+} from "./lib/invoiceActions";
 
 enum OperationType {
   CREATE = 'create',
@@ -176,12 +235,6 @@ async function addSystemLog(action: string, details?: string, entity?: string, c
 }
 
 const filterBoolean = (arr: any[]) => arr.filter(Boolean);
-
-const ROLE_DEFINITIONS = {
-  admin: { name: 'Admin', nameAr: 'مدير النظام', permissions: ['pos', 'sales', 'purchases', 'users', 'settings', 'reports', 'inventory', 'accounts', 'expenses', 'suppliers', 'customers', 'categories', 'warehouses', 'safes', 'transfers'] },
-  manager: { name: 'Manager', nameAr: 'مدير فرع', permissions: ['pos', 'sales', 'purchases', 'reports', 'inventory', 'accounts', 'expenses', 'suppliers', 'customers', 'categories', 'warehouses', 'safes', 'transfers'] },
-  employee: { name: 'Employee', nameAr: 'موظف / كاشير', permissions: ['pos'] }
-};
 
 const translations = {
   ar: {
@@ -515,14 +568,14 @@ const WarehousesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
               {warehouses.length} {lang === 'ar' ? 'مخزن مسجل' : 'Registered Warehouses'}
             </p>
           </div>
-          <div className="flex gap-2 w-full md:w-auto">
-            <button onClick={exportToExcel} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all flex items-center gap-2 uppercase">
+          <div className="flex flex-wrap gap-2 w-full md:w-auto">
+            <button onClick={exportToExcel} className="min-h-[40px] px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all flex items-center gap-2 uppercase">
               Excel
             </button>
-            <button onClick={exportToPDF} className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 transition-all flex items-center gap-2 uppercase">
+            <button onClick={exportToPDF} className="min-h-[40px] px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 transition-all flex items-center gap-2 uppercase">
               PDF
             </button>
-            <div className="relative flex-1 md:w-64 group">
+            <div className="relative flex-1 min-w-[160px] md:w-64 group">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-600 transition-colors" size={18}/>
               <input 
                 value={searchTerm}
@@ -575,11 +628,11 @@ const WarehousesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity translate-x-4 group-hover:translate-x-0 duration-300">
-                    <button onClick={() => handleEdit(w)} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all" title={t.edit}>
+                  <div className="flex gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity lg:translate-x-4 lg:group-hover:translate-x-0 duration-300">
+                    <button onClick={() => handleEdit(w)} className="min-w-[38px] min-h-[38px] p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all flex items-center justify-center" title={t.edit}>
                       <Edit size={18}/>
                     </button>
-                    <button onClick={() => handleDelete(w.id)} className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all" title={t.delete}>
+                    <button onClick={() => handleDelete(w.id)} className="min-w-[38px] min-h-[38px] p-2 text-slate-500 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all flex items-center justify-center" title={t.delete}>
                       <Trash2 size={18}/>
                     </button>
                   </div>
@@ -808,9 +861,9 @@ const SafesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
                     <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{lang === 'ar' ? 'خزنة مالية' : 'Financial Safe'}</p>
                   </div>
                 </div>
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button onClick={() => handleEdit(s)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"><Edit size={16}/></button>
-                  <button onClick={() => handleDelete(s.id)} className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"><Trash2 size={16}/></button>
+                <div className="flex gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+                  <button onClick={() => handleEdit(s)} className="min-w-[38px] min-h-[38px] p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all flex items-center justify-center"><Edit size={16}/></button>
+                  <button onClick={() => handleDelete(s.id)} className="min-w-[38px] min-h-[38px] p-2 text-slate-500 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all flex items-center justify-center"><Trash2 size={16}/></button>
                 </div>
              </div>
              <div className="mt-auto pt-4 border-t border-slate-50 flex justify-between items-end">
@@ -839,6 +892,7 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [statusFeedback, setStatusFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fetchCategories = () => {
     console.log("Listening to categories...");
@@ -862,47 +916,53 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
 
   const handleAddOrUpdate = async (e?: React.FormEvent) => {
     if (e) { e.preventDefault(); }
-    if (!name.trim()) return;
+    const cleanName = name.trim().slice(0, 100);
+    if (!cleanName) return;
     setActionLoading(true);
+    setStatusFeedback(null);
+
+    let finalImagePath = editingId ? categories.find(c => c.id === editingId)?.imagePath || "" : "";
+
+    if (imageFile) {
+      try {
+        finalImagePath = await compressLogoFile(imageFile);
+      } catch (imgErr: any) {
+        const code = imgErr?.message;
+        const msg =
+          code === "INVALID_TYPE"
+            ? (lang === 'ar' ? "يرجى اختيار ملف صورة صالح (PNG, JPG, WebP)" : "Please choose a valid image file (PNG, JPG, WebP)")
+            : (lang === 'ar' ? "حجم الصورة كبير جداً، يرجى اختيار صورة أصغر من 5 ميجابايت" : "Image is too large, please choose a file under 5MB");
+        setStatusFeedback({ type: 'error', text: msg });
+        setActionLoading(false);
+        return;
+      }
+    }
+
     try {
-      let finalImagePath = editingId ? categories.find(c => c.id === editingId)?.imagePath || "" : "";
-      
-      if (imageFile) {
-        const formData = new FormData();
-        formData.append('image', imageFile);
-        const res = await fetch('/api/upload-category-image', {
-          method: 'POST',
-          body: formData
-        });
-        if (res.ok) {
-          const result = await res.json();
-          finalImagePath = result.path;
-        } else {
-          const errorData = await res.json().catch(() => ({}));
-          throw new Error(errorData.error || "Failed to upload image");
-        }
+      const payload: Record<string, any> = {
+        name: cleanName,
+        warehouseId: warehouseId || "",
+      };
+      if (finalImagePath) {
+        payload.imagePath = finalImagePath;
       }
 
       if (editingId) {
-        await updateDoc(doc(db, "categories", editingId), { 
-          name: name.trim(),
-          ...(warehouseId ? { warehouseId } : {}),
-          ...(finalImagePath ? { imagePath: finalImagePath } : {}),
+        await updateDoc(doc(db, "categories", editingId), {
+          ...payload,
           updatedAt: serverTimestamp()
         });
         setEditingId(null);
       } else {
-        await addDoc(collection(db, "categories"), { 
-          name: name.trim(),
-          ...(warehouseId ? { warehouseId } : {}),
-          ...(finalImagePath ? { imagePath: finalImagePath } : {}),
+        await addDoc(collection(db, "categories"), {
+          ...payload,
           createdAt: serverTimestamp()
         });
       }
       setName("");
       setWarehouseId("");
       setImageFile(null);
-      alert(lang === 'ar' ? "تم الحفظ بنجاح" : "Saved successfully");
+      setStatusFeedback({ type: 'success', text: lang === 'ar' ? "تم الحفظ بنجاح (محلياً وسحابياً)" : "Saved successfully (local-first)" });
     } catch (err: any) {
       handleFirestoreError(err, editingId ? OperationType.UPDATE : OperationType.CREATE, "categories");
     } finally {
@@ -914,6 +974,7 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
     setEditingId(c.id);
     setName(c.name);
     setWarehouseId(c.warehouseId || "");
+    setStatusFeedback(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -921,7 +982,7 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
     if (!window.confirm(lang === 'ar' ? 'هل أنت متأكد من الحذف؟' : 'Are you sure?')) return;
     try {
       await deleteDoc(doc(db, "categories", id));
-      alert(lang === 'ar' ? "تم الحذف بنجاح" : "Deleted successfully");
+      setStatusFeedback({ type: 'success', text: lang === 'ar' ? "تم الحذف بنجاح" : "Deleted successfully" });
     } catch (err: any) {
       handleFirestoreError(err, OperationType.DELETE, "categories/" + id);
     }
@@ -932,6 +993,7 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
     setName("");
     setWarehouseId("");
     setImageFile(null);
+    setStatusFeedback(null);
   };
 
   return (
@@ -940,6 +1002,12 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
         <div className="w-2 h-8 bg-violet-600 rounded-full"></div>
         {t.categories}
       </h3>
+      {statusFeedback && (
+        <div className={`mb-5 px-4 py-3 rounded-2xl border text-xs font-black flex items-center justify-between gap-2 ${statusFeedback.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
+          <span>{statusFeedback.text}</span>
+          <button type="button" onClick={() => setStatusFeedback(null)} className="px-2 py-0.5 rounded-lg hover:bg-black/5">✕</button>
+        </div>
+      )}
       <form onSubmit={handleAddOrUpdate} className="flex flex-col gap-4 mb-8 bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="flex flex-col gap-1.5">
@@ -993,22 +1061,22 @@ const CategoriesManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
           <div key={c.id} className="flex flex-col bg-white rounded-[2rem] border border-slate-100 hover:border-violet-100 shadow-sm transition-all hover:shadow-xl hover:-translate-y-1 group overflow-hidden">
             <div className="h-32 bg-slate-100 relative">
                {c.imagePath ? (
-                 <img src={c.imagePath} className="w-full h-full object-cover" alt=""/>
+                 <img src={getLogoSrc(c.imagePath)} className="w-full h-full object-cover" alt="" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}/>
                ) : (
                  <div className="w-full h-full bg-gradient-to-br from-violet-50 to-indigo-50 flex items-center justify-center text-violet-200">
                     <Layers size={48} />
                  </div>
                )}
-               <div className="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+               <div className="absolute top-3 right-3 flex gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                  <button 
                    onClick={() => handleEdit(c)} 
-                   className="p-2 bg-white/90 backdrop-blur-sm text-violet-600 hover:bg-violet-600 hover:text-white rounded-xl shadow-lg transition-all"
+                   className="min-w-[38px] min-h-[38px] p-2 bg-white/95 backdrop-blur-sm text-violet-600 hover:bg-violet-600 hover:text-white rounded-xl shadow-lg transition-all flex items-center justify-center"
                  >
                    <Edit size={16}/>
                  </button>
                  <button 
                    onClick={() => handleDelete(c.id)} 
-                   className="p-2 bg-white/90 backdrop-blur-sm text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl shadow-lg transition-all"
+                   className="min-w-[38px] min-h-[38px] p-2 bg-white/95 backdrop-blur-sm text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl shadow-lg transition-all flex items-center justify-center"
                  >
                    <Trash2 size={16}/>
                  </button>
@@ -1208,15 +1276,11 @@ const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onMana
       let finalImagePath = editingId ? products.find(p => p.id === editingId)?.imagePath || "" : "";
       
       if (imageFile) {
-        const formData = new FormData();
-        formData.append('image', imageFile);
-        const res = await fetch('/api/upload-product-image', {
-          method: 'POST',
-          body: formData
-        });
-        if (res.ok) {
-          const result = await res.json();
-          finalImagePath = result.path;
+        try {
+          finalImagePath = await compressLogoFile(imageFile);
+        } catch {
+          setQuickAddLoading(false);
+          return;
         }
       }
 
@@ -1346,19 +1410,19 @@ const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onMana
         <h2 className="font-black text-indigo-900 flex items-center gap-2">
           <Package size={22}/> {t.inventory}
         </h2>
-        <div className="flex gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap gap-2 w-full md:w-auto">
           <button 
             onClick={() => { setShowAdd(!showAdd); setEditingId(null); }} 
-            className="flex-1 md:flex-none bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-2 hover:bg-indigo-700 transition-all shadow-md active:scale-95"
+            className="flex-1 sm:flex-none min-h-[40px] bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-2 hover:bg-indigo-700 transition-all shadow-md active:scale-95 whitespace-nowrap"
           >
             <PlusCircle size={18}/> {showAdd ? (lang === 'ar' ? 'إغلاق' : 'Close') : t.addItems}
           </button>
           
-          <button onClick={exportToCSV} className="flex-1 md:flex-none bg-white text-slate-700 px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-50 border-2 border-slate-100 transition-all shadow-sm">
+          <button onClick={exportToCSV} className="flex-1 sm:flex-none min-h-[40px] bg-white text-slate-700 px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-50 border-2 border-slate-100 transition-all shadow-sm whitespace-nowrap">
             <Download size={18}/> {t.exportExcel}
           </button>
 
-          <div className="relative flex-1 md:flex-none">
+          <div className="relative flex-1 sm:flex-none">
             <input 
               type="file" 
               accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" 
@@ -1368,7 +1432,7 @@ const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onMana
             />
             <button 
               disabled={importing}
-              className="w-full bg-white text-slate-700 px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-50 border-2 border-slate-100 transition-all shadow-sm disabled:opacity-50"
+              className="w-full min-h-[40px] bg-white text-slate-700 px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-50 border-2 border-slate-100 transition-all shadow-sm disabled:opacity-50 whitespace-nowrap"
             >
               {importing ? (
                 <div className="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
@@ -1473,7 +1537,7 @@ const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onMana
                         onClick={async (e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          const trimmed = newCatName.trim();
+                          const trimmed = newCatName.trim().slice(0, 100);
                           if (!trimmed) return;
                             setQuickAddLoading(true);
                             try {
@@ -1621,11 +1685,11 @@ const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onMana
             placeholder={lang === 'ar' ? 'البحث بالاسم، الكود، أو الباركود...' : 'Search by name, code, or barcode...'}
           />
         </div>
-        <div className="flex gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap gap-2 w-full md:w-auto">
           <select 
             value={filterCatId}
             onChange={e => setFilterCatId(e.target.value)}
-            className="flex-1 md:w-40 p-2.5 bg-slate-50 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="flex-1 min-w-[140px] md:w-40 p-2.5 bg-slate-50 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
           >
             <option value="all">{lang === 'ar' ? 'جميع الأقسام' : 'All Categories'}</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -1633,13 +1697,13 @@ const ProductsManager = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onMana
           <select 
             value={filterWhId}
             onChange={e => setFilterWhId(e.target.value)}
-            className="flex-1 md:w-40 p-2.5 bg-slate-50 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="flex-1 min-w-[140px] md:w-40 p-2.5 bg-slate-50 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
           >
             <option value="all">{lang === 'ar' ? 'جميع المخازن' : 'All Warehouses'}</option>
             {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         </div>
-        <div className="flex gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap gap-2 w-full md:w-auto">
           {!isBulkEditing ? (
             <button 
               onClick={() => {
@@ -1880,11 +1944,12 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
   const [newPhone, setNewPhone] = useState("");
   const [newMobile, setNewMobile] = useState("");
   const [newAddress, setNewAddress] = useState("");
-  const [newRole, setNewRole] = useState("employee");
-  const [newPermissions, setNewPermissions] = useState<string[]>(['pos']);
+  const [newRole, setNewRole] = useState("cashier");
+  const [newPermissions, setNewPermissions] = useState<string[]>(ROLE_DEFINITIONS.cashier.permissions);
   const [newWarehouseId, setNewWarehouseId] = useState("");
   const [newSafeId, setNewSafeId] = useState("");
   const [editingUser, setEditingUser] = useState<SystemUser | null>(null);
+  const [settingsUser, setSettingsUser] = useState<SystemUser | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredUsers = users.filter(u => 
@@ -1933,7 +1998,7 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
       return;
     }
     try {
-      await addDoc(collection(db, "users"), { 
+      const userDocRef = await addDoc(collection(db, "users"), { 
         username: newUsername, 
         password: newPassword, // Note: In production use secure auth
         fullName: newFullName,
@@ -1946,6 +2011,18 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
         safeId: newSafeId || null,
         createdAt: serverTimestamp() 
       });
+      // Seed role-specific default system settings for the new user
+      const initialSettings = getDefaultUserSettings({
+        id: userDocRef.id,
+        username: newUsername,
+        role: newRole,
+        warehouseId: newWarehouseId || null,
+        safeId: newSafeId || null,
+      });
+      await setDoc(doc(db, "user_settings", userDocRef.id), {
+        ...initialSettings,
+        updatedAt: serverTimestamp(),
+      });
       await addSystemLog("USER_CREATED", `Created user: ${newUsername} (${newRole})`, "users", currentUser || undefined);
       setNewUsername("");
       setNewPassword("");
@@ -1953,7 +2030,10 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
       setNewPhone("");
       setNewMobile("");
       setNewAddress("");
-      setNewPermissions(['pos']);
+      setNewRole("cashier");
+      setNewPermissions(ROLE_DEFINITIONS.cashier.permissions);
+      setNewWarehouseId("");
+      setNewSafeId("");
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, "users");
     }
@@ -1975,6 +2055,21 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
         safeId: editingUser.safeId || null,
         updatedAt: serverTimestamp() 
       });
+      // Keep role, warehouseId, safeId synced in user_settings
+      const settingsSnap = await getDoc(doc(db, "user_settings", editingUser.id));
+      const baseSettings = getDefaultUserSettings(editingUser);
+      const merged = sanitizeUserSettings(
+        {
+          ...(settingsSnap.exists() ? (settingsSnap.data() as Partial<UserSettings>) : {}),
+          userId: editingUser.id,
+          username: editingUser.username,
+          role: normalizeRole(editingUser.role),
+          defaultWarehouseId: editingUser.warehouseId || "",
+          defaultSafeId: editingUser.safeId || "",
+        },
+        baseSettings
+      );
+      await setDoc(doc(db, "user_settings", editingUser.id), { ...merged, updatedAt: serverTimestamp() }, { merge: true });
       await addSystemLog("USER_UPDATED", `Updated user: ${editingUser.username}`, "users", currentUser || undefined);
       setEditingUser(null);
     } catch (err) {
@@ -2067,31 +2162,99 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">{t.role}</label>
-            <div className="flex gap-2 p-1 bg-slate-50 rounded-xl">
-              {Object.entries(ROLE_DEFINITIONS).map(([id, def]) => (
-                <button 
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    if (editingUser) {
-                      setEditingUser({...editingUser, role: id, permissions: def.permissions});
-                    } else {
-                      setNewRole(id as any);
-                      setNewPermissions(def.permissions);
-                    }
-                  }}
-                  className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black uppercase transition-all ${(editingUser ? editingUser.role === id : newRole === id) ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-100'}`}
-                >
-                  {lang === 'ar' ? def.nameAr : def.name}
-                </button>
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'المخزن الافتراضي' : 'Default Warehouse'}</label>
+            <select
+              value={editingUser ? (editingUser.warehouseId || "") : newWarehouseId}
+              onChange={e => editingUser ? setEditingUser({ ...editingUser, warehouseId: e.target.value }) : setNewWarehouseId(e.target.value)}
+              className="w-full p-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-100 outline-none"
+            >
+              <option value="">{lang === 'ar' ? '-- اختر المخزن --' : '-- Select Warehouse --'}</option>
+              {warehouses.map(w => (
+                <option key={w.id} value={w.id}>{w.name}</option>
               ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الخزنة الافتراضية' : 'Default Safe'}</label>
+            <select
+              value={editingUser ? (editingUser.safeId || "") : newSafeId}
+              onChange={e => editingUser ? setEditingUser({ ...editingUser, safeId: e.target.value }) : setNewSafeId(e.target.value)}
+              className="w-full p-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-100 outline-none"
+            >
+              <option value="">{lang === 'ar' ? '-- اختر الخزنة --' : '-- Select Safe --'}</option>
+              {safes.map(s => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1 md:col-span-2 lg:col-span-3">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">{t.role}</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 bg-slate-50 rounded-xl">
+              {Object.entries(ROLE_DEFINITIONS).map(([id, def]) => {
+                const isSelected = editingUser
+                  ? normalizeRole(editingUser.role) === id
+                  : normalizeRole(newRole) === id;
+                return (
+                  <button 
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      if (editingUser) {
+                        setEditingUser({...editingUser, role: id, permissions: def.permissions});
+                      } else {
+                        setNewRole(id);
+                        setNewPermissions(def.permissions);
+                      }
+                    }}
+                    className={`py-2 px-3 rounded-lg text-xs font-black transition-all ${isSelected ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-white'}`}
+                  >
+                    {lang === 'ar' ? def.nameAr : def.name}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
         <div className="mt-4">
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">{lang === 'ar' ? 'الصلاحيات' : 'Permissions'}</label>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
+                {lang === 'ar' ? 'الصلاحيات المتاحة للمستخدم' : 'User Permissions'}
+                <span className="ms-2 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-mono text-[10px]">
+                  {(editingUser ? (editingUser.permissions || []) : newPermissions).length}/{availablePermissions.length}
+                </span>
+              </label>
+              <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                {lang === 'ar'
+                  ? 'لن تظهر لأي مستخدم في الصفحة الرئيسية أو القوائم إلا الأقسام المحددة له هنا.'
+                  : 'Users will only see menus on the home page and sidebars for the permissions selected here.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const allIds = availablePermissions.map(p => p.id);
+                  if (editingUser) setEditingUser({ ...editingUser, permissions: allIds });
+                  else setNewPermissions(allIds);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black transition-colors whitespace-nowrap"
+              >
+                {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (editingUser) setEditingUser({ ...editingUser, permissions: [] });
+                  else setNewPermissions([]);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-black transition-colors whitespace-nowrap"
+              >
+                {lang === 'ar' ? 'إلغاء الكل' : 'Clear All'}
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             {availablePermissions.map(perm => {
               const isActive = editingUser 
@@ -2099,11 +2262,12 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
                 : newPermissions.includes(perm.id);
               return (
                 <button
+                  type="button"
                   key={perm.id}
                   onClick={() => togglePermission(perm.id, !!editingUser)}
-                  className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all flex items-center gap-1.5 border-2 ${isActive ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white border-slate-50 text-slate-400 hover:border-slate-200'}`}
+                  className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all flex items-center gap-1.5 border-2 ${isActive ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white border-slate-100 text-slate-500 hover:border-slate-300'}`}
                 >
-                  <div className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white animate-pulse' : 'bg-slate-200'}`}></div>
+                  <div className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white animate-pulse' : 'bg-slate-300'}`}></div>
                   {perm.name}
                 </button>
               );
@@ -2157,57 +2321,108 @@ const UserManagement = memo(({ lang, currentUser }: { lang: 'ar' | 'en', current
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredUsers.map(user => (
-            <div key={user.id} className="p-4 rounded-2xl border-2 border-slate-50 hover:border-indigo-100 transition-all group bg-white relative overflow-hidden">
-               <div className="flex items-center gap-3 mb-4">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-black shadow-lg ${user.role === 'admin' ? 'bg-red-500 shadow-red-100' : user.role === 'manager' ? 'bg-blue-500 shadow-blue-100' : 'bg-emerald-500 shadow-emerald-100'}`}>
-                    {user.username?.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <h4 className="font-black text-slate-800 text-sm">{user.fullName || user.username}</h4>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{user.role}</p>
-                  </div>
-               </div>
-               
-               <div className="space-y-3 mb-4">
-                 <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500">
-                    <Smartphone size={12} /> {user.mobile || user.phone || '---'}
+          {filteredUsers.map(user => {
+            const rDef = getRoleDefinition(user.role);
+            return (
+              <div key={user.id} className="p-4 rounded-2xl border-2 border-slate-50 hover:border-indigo-100 transition-all group bg-white relative overflow-hidden">
+                 <div className="flex items-center gap-3 mb-4">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-black shadow-lg ${rDef.badgeClass}`}>
+                      {user.username?.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h4 className="font-black text-slate-800 text-sm">{user.fullName || user.username}</h4>
+                      <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-black border ${rDef.pillClass}`}>
+                        {getRoleLabel(user.role, lang)}
+                      </span>
+                    </div>
                  </div>
-                 <div className="flex flex-wrap gap-1">
-                    {(user.permissions || []).slice(0, 4).map(p => (
-                      <span key={p} className="px-2 py-0.5 bg-slate-50 text-slate-400 text-[8px] font-black rounded uppercase">{p}</span>
-                    ))}
-                    {(user.permissions || []).length > 4 && (
-                      <span className="px-2 py-0.5 bg-slate-50 text-slate-400 text-[8px] font-black rounded uppercase">+{(user.permissions || []).length - 4}</span>
-                    )}
+                 
+                 <div className="space-y-2.5 mb-4">
+                   <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500">
+                      <Smartphone size={12} /> {user.mobile || user.phone || '---'}
+                   </div>
+                   {(user.warehouseId || user.safeId) && (
+                     <div className="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-500">
+                       {user.warehouseId && (
+                         <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md flex items-center gap-1">
+                           <Warehouse size={10} /> {warehouses.find(w => w.id === user.warehouseId)?.name || user.warehouseId}
+                         </span>
+                       )}
+                       {user.safeId && (
+                         <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md flex items-center gap-1">
+                           <Wallet size={10} /> {safes.find(s => s.id === user.safeId)?.name || user.safeId}
+                         </span>
+                       )}
+                     </div>
+                   )}
+                   <div className="flex flex-wrap gap-1">
+                      {(user.permissions || []).slice(0, 4).map(p => (
+                        <span key={p} className="px-2 py-0.5 bg-slate-50 text-slate-400 text-[8px] font-black rounded uppercase">{p}</span>
+                      ))}
+                      {(user.permissions || []).length > 4 && (
+                        <span className="px-2 py-0.5 bg-slate-50 text-slate-400 text-[8px] font-black rounded uppercase">+{(user.permissions || []).length - 4}</span>
+                      )}
+                   </div>
                  </div>
-               </div>
 
-               <div className="flex gap-2 pt-4 border-t border-slate-50">
-                  <button 
-                    onClick={() => {
-                        setEditingUser(user);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="flex-1 p-2 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-tight hover:bg-indigo-100 transition-all"
-                  >
-                    {lang === 'ar' ? 'تعديل الصلاحيات' : 'Edit Rights'}
-                  </button>
-                  <button 
-                    onClick={() => handleDeleteUser(user.id)}
-                    className="p-2 bg-rose-50 text-rose-500 rounded-lg hover:bg-rose-100 transition-all"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-               </div>
-               
-               {user.username === currentUser?.username && (
-                  <div className="absolute top-2 right-2 px-2 py-0.5 bg-indigo-600 text-white text-[8px] font-black rounded-full uppercase">YOU</div>
-               )}
-            </div>
-          ))}
+                 <div className="flex gap-2 pt-4 border-t border-slate-50">
+                    <button 
+                      onClick={() => {
+                          setEditingUser(user);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="flex-1 p-2 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-tight hover:bg-indigo-100 transition-all"
+                    >
+                      {lang === 'ar' ? 'تعديل الصلاحيات' : 'Edit Rights'}
+                    </button>
+                    <button 
+                      onClick={() => setSettingsUser(user)}
+                      className="flex-1 p-2 bg-emerald-50 text-emerald-700 rounded-lg text-[10px] font-black uppercase tracking-tight hover:bg-emerald-100 transition-all flex items-center justify-center gap-1"
+                      title={lang === 'ar' ? 'تخصيص إعدادات النظام لهذا المستخدم' : 'Customize system settings for this user'}
+                    >
+                      <Settings2 size={12} />
+                      {lang === 'ar' ? 'إعدادات المستخدم' : 'User Settings'}
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteUser(user.id)}
+                      className="p-2 bg-rose-50 text-rose-500 rounded-lg hover:bg-rose-100 transition-all"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                 </div>
+                 
+                 {user.username === currentUser?.username && (
+                    <div className="absolute top-2 right-2 px-2 py-0.5 bg-indigo-600 text-white text-[8px] font-black rounded-full uppercase">YOU</div>
+                 )}
+              </div>
+            );
+          })}
         </div>
       </Card>
+
+      {settingsUser && (
+        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-slate-50 rounded-3xl sm:rounded-[2rem] w-full max-w-5xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6 relative shadow-2xl">
+            <div className="sticky top-0 z-10 flex justify-end mb-2">
+              <button
+                onClick={() => setSettingsUser(null)}
+                className="min-w-[40px] min-h-[40px] p-2 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded-xl shadow-md transition-all flex items-center justify-center"
+                aria-label="Close"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <UserSettingsPanel
+              lang={lang}
+              currentUser={currentUser}
+              targetUser={settingsUser}
+              onError={(err, op, path) =>
+                handleFirestoreError(err, op === "write" ? OperationType.WRITE : OperationType.GET, path)
+              }
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 });
@@ -2300,7 +2515,7 @@ const InterfaceSettingsManager = memo(({ lang, currentAccent, onAccentChange }: 
         </div>
         <div className="space-y-4">
           <label className="block text-sm font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'اللون المميز للمنظومة' : 'System Accent Color'}</label>
-          <div className="grid grid-cols-6 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             {accentColors.map(color => (
               <button
                 key={color.id}
@@ -2382,12 +2597,18 @@ const BackupSettingsManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
     fileReader.onload = async (e) => {
       try {
         const backupData = JSON.parse(e.target!.result as string);
+        if (!backupData || typeof backupData !== 'object') {
+          throw new Error('Invalid backup format');
+        }
         
         for (const colName in backupData) {
+          const rows = backupData[colName];
+          if (!Array.isArray(rows)) continue;
           const colRef = collection(db, colName);
-          for (const item of backupData[colName]) {
+          for (const item of rows) {
+            if (!item || typeof item !== 'object' || !item.id) continue;
             const { id, ...data } = item;
-            await setDoc(doc(colRef, id), data, { merge: true });
+            await setDoc(doc(colRef, String(id)), data, { merge: true });
           }
         }
         
@@ -2426,7 +2647,7 @@ const BackupSettingsManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
 );
 });
 
-const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, systemUser, accentColor, setAccentColor }: { lang: 'ar' | 'en', onLogoUpdate: (path: string) => void, onSettingsUpdate: (name: string, currency: string) => void, currentLogo: string, systemUser: SystemUser | null, accentColor: string, setAccentColor: (c: string) => void }) => {
+const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, systemUser, accentColor, setAccentColor, onUserSettingsSaved }: { lang: 'ar' | 'en', onLogoUpdate: (path: string) => void, onSettingsUpdate: (name: string, currency: string) => void, currentLogo: string, systemUser: SystemUser | null, accentColor: string, setAccentColor: (c: string) => void, onUserSettingsSaved?: (settings: UserSettings) => void }) => {
   const t = translations[lang];
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -2442,7 +2663,7 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
   const [savingSettings, setSavingSettings] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [imgTimestamp, setImgTimestamp] = useState(Date.now());
-  const [settingsTab, setSettingsTab] = useState<'general' | 'ident' | 'printers' | 'logs' | 'fiscal' | 'accounts' | 'tax' | 'invoice' | 'backup' | 'interface'>('general');
+  const [settingsTab, setSettingsTab] = useState<'my_settings' | 'partners' | 'general' | 'ident' | 'printers' | 'logs' | 'fiscal' | 'accounts' | 'tax' | 'invoice' | 'backup' | 'interface'>('my_settings');
 
   const accentColors = [
     { id: 'indigo', name: 'Indigo', class: 'bg-indigo-600' },
@@ -2543,28 +2764,14 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
     if (!selectedFile) return;
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('logo', selectedFile);
-      
-      const res = await fetch('/api/upload-logo', {
-        method: 'POST',
-        body: formData,
-      });
-      
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ error: "Upload failed" }));
-        throw new Error(errorData.error || "Upload failed");
-      }
-      
-      const data = await res.json();
-      const logoPath = data.path;
-      
-      // Update Firestore settings
-      await setDoc(doc(db, "settings", "config"), { 
+      const logoPath = await compressLogoFile(selectedFile);
+
+      // Persist compressed logo directly in Firestore settings/config
+      await setDoc(doc(db, "settings", "config"), {
         logoPath,
         updatedAt: serverTimestamp()
       }, { merge: true });
-      
+
       onLogoUpdate(logoPath);
       setSelectedFile(null);
       setPreviewUrl(null);
@@ -2632,7 +2839,7 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
 
     setResetting(true);
     try {
-      const collections = ["users", "warehouses", "categories", "products", "safes", "sales", "purchases", "invoices", "transactions", "system_logs", "stock_transfers", "stock_movements", "sales_returns", "supplierPayments", "customerPayments", "returns", "fin_accounts", "fin_transactions", "held_sales", "customers", "suppliers", "expenses"];
+      const collections = ["users", "warehouses", "categories", "products", "safes", "sales", "purchases", "invoices", "transactions", "system_logs", "stock_transfers", "stock_movements", "sales_returns", "supplierPayments", "customerPayments", "returns", "fin_accounts", "fin_transactions", "held_sales", "customers", "suppliers", "expenses", "partners", "partner_transactions"];
       
       for (const coll of collections) {
         try {
@@ -2657,31 +2864,151 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
     }
   };
 
+  const settingsNavGroups: {
+    title: string;
+    items: { id: typeof settingsTab; name: string; icon: React.ReactNode }[];
+  }[] = [
+    {
+      title: lang === 'ar' ? 'الإدارة والشركاء' : 'Management',
+      items: [
+        { id: 'my_settings', name: lang === 'ar' ? 'إعدادات المستخدمين' : 'User Settings', icon: <UserIcon size={16} /> },
+        { id: 'partners', name: lang === 'ar' ? 'إدارة الشركاء' : 'Partners', icon: <UsersIcon size={16} /> },
+        { id: 'logs', name: lang === 'ar' ? 'سجل العمليات' : 'System Logs', icon: <History size={16} /> },
+      ],
+    },
+    {
+      title: lang === 'ar' ? 'النظام والهوية' : 'System & Branding',
+      items: [
+        { id: 'general', name: lang === 'ar' ? 'الإعدادات العامة' : 'General', icon: <Settings2 size={16} /> },
+        { id: 'ident', name: lang === 'ar' ? 'هوية الشركة' : 'Identity', icon: <ImageIcon size={16} /> },
+        { id: 'interface', name: lang === 'ar' ? 'واجهة النظام' : 'Interface', icon: <LayoutDashboard size={16} /> },
+        { id: 'printers', name: lang === 'ar' ? 'الطابعات' : 'Printers', icon: <Printer size={16} /> },
+      ],
+    },
+    {
+      title: lang === 'ar' ? 'المحاسبة والمالية' : 'Accounting',
+      items: [
+        { id: 'fiscal', name: lang === 'ar' ? 'السنة المالية' : 'Fiscal Year', icon: <Calendar size={16} /> },
+        { id: 'accounts', name: lang === 'ar' ? 'دليل الحسابات' : 'Chart of Accounts', icon: <BookOpen size={16} /> },
+        { id: 'tax', name: lang === 'ar' ? 'إعدادات الضريبة' : 'VAT/Tax', icon: <Percent size={16} /> },
+        { id: 'invoice', name: lang === 'ar' ? 'إعدادات الفواتير' : 'Invoice Settings', icon: <FileText size={16} /> },
+      ],
+    },
+    {
+      title: lang === 'ar' ? 'البيانات' : 'Data',
+      items: [
+        { id: 'backup', name: lang === 'ar' ? 'النسخ الاحتياطي' : 'Backup', icon: <Save size={16} /> },
+      ],
+    },
+  ];
+  const allSettingsTabs = settingsNavGroups.flatMap(g => g.items);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
-        {[
-          { id: 'general', name: lang === 'ar' ? 'الإعدادات العامة' : 'General', icon: <Settings2 size={14}/> },
-          { id: 'ident', name: lang === 'ar' ? 'هوية الشركة' : 'Identity', icon: <ImageIcon size={14}/> },
-          { id: 'printers', name: lang === 'ar' ? 'الطابعات' : 'Printers', icon: <Printer size={14}/> },
-          { id: 'logs', name: lang === 'ar' ? 'سجل العمليات' : 'System Logs', icon: <History size={14}/> },
-          { id: 'fiscal', name: lang === 'ar' ? 'السنة المالية' : 'Fiscal Year', icon: <Calendar size={14}/> },
-          { id: 'accounts', name: lang === 'ar' ? 'دليل الحسابات' : 'Chart of Accounts', icon: <BookOpen size={14}/> },
-          { id: 'tax', name: lang === 'ar' ? 'إعدادات الضريبة' : 'VAT/Tax', icon: <Percent size={14}/> },
-          { id: 'invoice', name: lang === 'ar' ? 'إعدادات الفواتير' : 'Invoice Settings', icon: <FileText size={14}/> },
-          { id: 'backup', name: lang === 'ar' ? 'النسخ الاحتياطي' : 'Backup', icon: <Save size={14}/> },
-          { id: 'interface', name: lang === 'ar' ? 'واجهة النظام' : 'Interface', icon: <LayoutDashboard size={14}/> },
-        ].map(tab => (
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
+      {/* Mobile / Small Screen Horizontal Settings Nav */}
+      <div className="lg:hidden flex items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl w-full overflow-x-auto scrollbar-hide border border-slate-200">
+        {allSettingsTabs.map(tab => (
           <button
             key={tab.id}
-            onClick={() => setSettingsTab(tab.id as any)}
-            className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-tight flex items-center gap-2 transition-all ${settingsTab === tab.id ? 'bg-white text-indigo-600 shadow-md scale-105' : 'text-slate-500 hover:bg-white/50'}`}
+            type="button"
+            onClick={() => setSettingsTab(tab.id)}
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors ${
+              settingsTab === tab.id
+                ? 'bg-white text-indigo-700 shadow-sm'
+                : 'text-slate-600 hover:bg-white/60'
+            }`}
           >
-            {tab.icon} {tab.name}
+            {tab.icon}
+            <span>{tab.name}</span>
           </button>
         ))}
       </div>
 
+      {/* Desktop & Tablet Sticky Vertical Settings Sidebar */}
+      <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 bg-white border border-slate-200 rounded-2xl p-3 lg:sticky lg:top-[85px] max-h-[calc(100dvh-105px)] overflow-y-auto pos-scrollbar">
+        <div className="px-3 py-2.5 mb-2 border-b border-slate-100 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <Settings size={16} />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-slate-900 truncate">
+              {lang === 'ar' ? 'الإعدادات' : 'Settings'}
+            </h2>
+            <p className="text-[11px] text-slate-500 truncate">
+              {lang === 'ar' ? 'إدارة النظام والشركاء' : 'System & Partners'}
+            </p>
+          </div>
+        </div>
+
+        <nav className="space-y-4">
+          {settingsNavGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <div className="px-3 text-[11px] font-bold text-slate-400">
+                {group.title}
+              </div>
+              {group.items.map((tab) => {
+                const active = settingsTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSettingsTab(tab.id)}
+                    className={`w-full px-3 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2.5 text-start transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className={active ? 'text-white' : 'text-slate-400'}>
+                      {tab.icon}
+                    </span>
+                    <span className="truncate flex-1">{tab.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      {/* Main Active Settings Content Pane */}
+      <div className="flex-1 min-w-0 w-full space-y-6">
+
+      {settingsTab === 'my_settings' && (
+        <UserSettingsPanel
+          lang={lang}
+          currentUser={systemUser}
+          allowUserSwitching={systemUser?.role === 'admin'}
+          onSettingsSaved={onUserSettingsSaved}
+          onError={(err, op, path) =>
+            handleFirestoreError(err, op === "write" ? OperationType.WRITE : OperationType.GET, path)
+          }
+        />
+      )}
+      {settingsTab === 'partners' && (
+        <PartnersManager
+          lang={lang}
+          currency={currency}
+          company={{
+            name: companyName || "SAM ERP",
+            logo: currentLogo,
+            logoTimestamp: imgTimestamp,
+            phone,
+            whatsapp,
+            address,
+            governorate,
+            slogan,
+          }}
+          onLog={(action, details, entity) => addSystemLog(action, details, entity, systemUser || undefined)}
+          onError={(err, op, path) =>
+            handleFirestoreError(
+              err,
+              op === "write" ? OperationType.WRITE : op === "delete" ? OperationType.DELETE : OperationType.GET,
+              path
+            )
+          }
+        />
+      )}
       {settingsTab === 'backup' && <BackupSettingsManager lang={lang}/>}
       {settingsTab === 'interface' && (
         <InterfaceSettingsManager 
@@ -2774,7 +3101,7 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
                         {previewUrl ? (
                            <img src={previewUrl} className="w-full h-full object-contain p-4 bg-white" />
                         ) : currentLogo ? (
-                           <img src={`${currentLogo}?t=${imgTimestamp}`} className="w-full h-full object-contain p-4 bg-white" />
+                           <img src={getLogoSrc(currentLogo, imgTimestamp)} className="w-full h-full object-contain p-4 bg-white" />
                         ) : (
                            <Building2 size={64} className="text-slate-200" />
                         )}
@@ -2885,36 +3212,36 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
                 </div>
              </div>
              
-             <div className="max-h-[600px] overflow-y-auto scrollbar-hide">
+             <div className="max-h-[600px] overflow-x-auto overflow-y-auto pos-scrollbar">
                 <table className="w-full text-sm text-left rtl:text-right border-collapse">
                    <thead className="bg-slate-50 text-slate-400 font-black uppercase text-[10px] tracking-widest sticky top-0 z-10 shadow-sm border-b">
                       <tr>
-                         <th className="p-6">{lang === 'ar' ? 'الوقت' : 'Time'}</th>
-                         <th className="p-6">{lang === 'ar' ? 'المستخدم' : 'Operator'}</th>
-                         <th className="p-6">{lang === 'ar' ? 'الإجراء' : 'Event'}</th>
-                         <th className="p-6">{lang === 'ar' ? 'التفاصيل' : 'Context'}</th>
+                         <th className="p-4 sm:p-6">{lang === 'ar' ? 'الوقت' : 'Time'}</th>
+                         <th className="p-4 sm:p-6">{lang === 'ar' ? 'المستخدم' : 'Operator'}</th>
+                         <th className="p-4 sm:p-6">{lang === 'ar' ? 'الإجراء' : 'Event'}</th>
+                         <th className="p-4 sm:p-6">{lang === 'ar' ? 'التفاصيل' : 'Context'}</th>
                       </tr>
                    </thead>
                    <tbody className="divide-y divide-slate-100">
                       {systemLogs.slice(0, 100).map(log => (
                         <tr key={log.id} className="hover:bg-indigo-50/30 transition-all text-slate-600 group">
-                           <td className="p-6 font-mono text-[9px] text-slate-400 group-hover:text-indigo-600">
+                           <td className="p-4 sm:p-6 font-mono text-[9px] text-slate-400 group-hover:text-indigo-600 whitespace-nowrap">
                               {log.timestamp?.seconds ? new Date(log.timestamp.seconds * 1000).toLocaleString() : '...'}
                            </td>
-                           <td className="p-6">
+                           <td className="p-4 sm:p-6">
                               <div className="flex items-center gap-2">
-                                 <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 group-hover:bg-indigo-100 group-hover:text-indigo-600 flex items-center justify-center text-[10px] font-black transition-all shadow-sm">
+                                 <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 group-hover:bg-indigo-100 group-hover:text-indigo-600 flex items-center justify-center text-[10px] font-black transition-all shadow-sm shrink-0">
                                     {log.username?.charAt(0).toUpperCase()}
                                  </div>
                                  <span className="font-black text-xs text-slate-700 tracking-tight">{log.username}</span>
                               </div>
                            </td>
-                           <td className="p-6">
-                              <span className="px-3 py-1 bg-slate-100 text-slate-400 group-hover:bg-white group-hover:text-indigo-600 group-hover:shadow-sm rounded-lg text-[9px] font-black uppercase tracking-widest transition-all">
+                           <td className="p-4 sm:p-6">
+                              <span className="px-3 py-1 bg-slate-100 text-slate-400 group-hover:bg-white group-hover:text-indigo-600 group-hover:shadow-sm rounded-lg text-[9px] font-black uppercase tracking-widest transition-all whitespace-nowrap">
                                  {log.action}
                               </span>
                            </td>
-                           <td className="p-6 text-xs font-semibold text-slate-400 group-hover:text-slate-600 transition-all">
+                           <td className="p-4 sm:p-6 text-xs font-semibold text-slate-400 group-hover:text-slate-600 transition-all">
                               {log.details || '---'}
                            </td>
                         </tr>
@@ -2937,23 +3264,23 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
         </Card>
       )}
       {settingsTab === 'fiscal' && (
-        <Card className="p-8 border-none shadow-xl bg-white rounded-[2rem] max-w-4xl mx-auto space-y-8">
-          <h3 className="text-2xl font-black text-slate-800 flex items-center gap-3">
-             <Calendar size={28} className="text-indigo-500"/>
+        <Card className="p-5 sm:p-8 border-none shadow-xl bg-white rounded-[2rem] max-w-4xl mx-auto space-y-6 sm:space-y-8">
+          <h3 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+             <Calendar size={24} className="text-indigo-500 shrink-0"/>
              {lang === 'ar' ? 'إعدادات السنة المالية' : 'Fiscal Year Settings'}
           </h3>
           <form onSubmit={e => { e.preventDefault(); alert("To be implemented: Fiscal Year Management"); }} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input type="text" placeholder={lang === 'ar' ? 'اسم السنة المالية' : 'Fiscal Year Name'} className="p-3 bg-slate-50 border-none rounded-xl font-bold"/>
             <input type="date" className="p-3 bg-slate-50 border-none rounded-xl font-bold"/>
             <input type="date" className="p-3 bg-slate-50 border-none rounded-xl font-bold"/>
-            <button type="submit" className="col-span-2 p-4 bg-indigo-600 text-white rounded-xl font-black uppercase tracking-widest">{lang === 'ar' ? 'حفظ إعدادات السنة المالية' : 'Save Fiscal Year'}</button>
+            <button type="submit" className="md:col-span-2 p-4 bg-indigo-600 text-white rounded-xl font-black uppercase tracking-widest">{lang === 'ar' ? 'حفظ إعدادات السنة المالية' : 'Save Fiscal Year'}</button>
           </form>
         </Card>
       )}
       {settingsTab === 'accounts' && (
-        <Card className="p-8 border-none shadow-xl bg-white rounded-[2rem] max-w-4xl mx-auto space-y-8">
-          <h3 className="text-2xl font-black text-slate-800 flex items-center gap-3">
-             <BookOpen size={28} className="text-indigo-500"/>
+        <Card className="p-5 sm:p-8 border-none shadow-xl bg-white rounded-[2rem] max-w-4xl mx-auto space-y-6 sm:space-y-8">
+          <h3 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+             <BookOpen size={24} className="text-indigo-500 shrink-0"/>
              {lang === 'ar' ? 'دليل الحسابات' : 'Chart of Accounts'}
           </h3>
           <form onSubmit={async (e) => {
@@ -2963,26 +3290,26 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
           }} className="grid grid-cols-1 md:grid-cols-2 gap-4">
              <input type="text" placeholder={lang === 'ar' ? 'كود الحساب' : 'Account Code'} className="p-3 bg-slate-50 border-none rounded-xl font-bold"/>
              <input type="text" placeholder={lang === 'ar' ? 'اسم الحساب' : 'Account Name'} className="p-3 bg-slate-50 border-none rounded-xl font-bold"/>
-             <select className="p-3 bg-slate-50 border-none rounded-xl font-bold col-span-2">
+             <select className="p-3 bg-slate-50 border-none rounded-xl font-bold md:col-span-2">
                <option value="assets">{lang === 'ar' ? 'أصول' : 'Assets'}</option>
                <option value="liabilities">{lang === 'ar' ? 'خصوم' : 'Liabilities'}</option>
                <option value="revenue">{lang === 'ar' ? 'إيرادات' : 'Revenue'}</option>
                <option value="expenses">{lang === 'ar' ? 'مصروفات' : 'Expenses'}</option>
              </select>
-             <button type="submit" className="col-span-2 p-4 bg-indigo-600 text-white rounded-xl font-black uppercase tracking-widest">{lang === 'ar' ? 'إضافة حساب' : 'Add Account'}</button>
+             <button type="submit" className="md:col-span-2 p-4 bg-indigo-600 text-white rounded-xl font-black uppercase tracking-widest">{lang === 'ar' ? 'إضافة حساب' : 'Add Account'}</button>
           </form>
         </Card>
       )}
       {settingsTab === 'tax' && (
-        <Card className="p-8 border-none shadow-xl bg-white rounded-[2rem] max-w-4xl mx-auto space-y-8">
-          <h3 className="text-2xl font-black text-slate-800 flex items-center gap-3">
-             <Percent size={28} className="text-indigo-500"/>
+        <Card className="p-5 sm:p-8 border-none shadow-xl bg-white rounded-[2rem] max-w-4xl mx-auto space-y-6 sm:space-y-8">
+          <h3 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+             <Percent size={24} className="text-indigo-500 shrink-0"/>
              {lang === 'ar' ? 'إعدادات الضريبة' : 'Tax Settings'}
           </h3>
           <form onSubmit={e => { e.preventDefault(); alert("To be implemented: Tax Management"); }} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="flex items-center gap-3 font-bold"><input type="checkbox"/> {lang === 'ar' ? 'تفعيل الضريبة' : 'Enable Tax'}</label>
             <input type="number" placeholder={lang === 'ar' ? 'نسبة الضريبه (%)' : 'Tax Rate (%)'} className="p-3 bg-slate-50 border-none rounded-xl font-bold"/>
-            <button type="submit" className="col-span-2 p-4 bg-indigo-600 text-white rounded-xl font-black uppercase tracking-widest">{lang === 'ar' ? 'حفظ إعدادات الضريبة' : 'Save Tax Settings'}</button>
+            <button type="submit" className="md:col-span-2 p-4 bg-indigo-600 text-white rounded-xl font-black uppercase tracking-widest">{lang === 'ar' ? 'حفظ إعدادات الضريبة' : 'Save Tax Settings'}</button>
           </form>
         </Card>
       )}
@@ -3030,6 +3357,7 @@ const SettingsView = memo(({ lang, onLogoUpdate, currentLogo, onSettingsUpdate, 
            </button>
         </Card>
       )}
+      </div>
     </div>
   );
 });
@@ -3052,85 +3380,85 @@ const InventoryView = memo(({ lang, onManageTab }: { lang: 'ar' | 'en', onManage
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* GLOBAL STATS BOX */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border-2 border-indigo-50 shadow-sm flex items-center gap-4">
-           <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
-             <Package size={24}/>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border-2 border-indigo-50 shadow-sm flex items-center gap-3 sm:gap-4 min-w-0">
+           <div className="p-2.5 sm:p-3 bg-indigo-50 text-indigo-600 rounded-xl shrink-0">
+             <Package size={22}/>
            </div>
-           <div>
-             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{lang === 'ar' ? 'إجمالي الأصناف' : 'Total SKUs'}</p>
-             <p className="text-xl font-black text-slate-800 mt-1">{products.length}</p>
-           </div>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border-2 border-rose-50 shadow-sm flex items-center gap-4">
-           <div className={`p-3 rounded-xl ${lowStockItems > 0 ? 'bg-rose-50 text-rose-600 animate-pulse' : 'bg-slate-50 text-slate-400'}`}>
-             <Bell size={24}/>
-           </div>
-           <div>
-             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{lang === 'ar' ? 'نواقص (أقل من ٥)' : 'Low Stock Alert'}</p>
-             <p className={`text-xl font-black mt-1 ${lowStockItems > 0 ? 'text-rose-600' : 'text-slate-800'}`}>{lowStockItems}</p>
+           <div className="min-w-0">
+             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none truncate">{lang === 'ar' ? 'إجمالي الأصناف' : 'Total SKUs'}</p>
+             <p className="text-lg sm:text-xl font-black font-mono tabular-nums text-slate-800 mt-1">{products.length}</p>
            </div>
         </div>
-        <div className="bg-white p-4 rounded-2xl border-2 border-emerald-50 shadow-sm flex items-center gap-4">
-           <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
-             <DollarSign size={24}/>
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border-2 border-rose-50 shadow-sm flex items-center gap-3 sm:gap-4 min-w-0">
+           <div className={`p-2.5 sm:p-3 rounded-xl shrink-0 ${lowStockItems > 0 ? 'bg-rose-50 text-rose-600 animate-pulse' : 'bg-slate-50 text-slate-400'}`}>
+             <Bell size={22}/>
            </div>
-           <div>
-             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{lang === 'ar' ? 'قيمة المخزون (بيع)' : 'Stock Value (Retail)'}</p>
-             <p className="text-xl font-black text-emerald-600 mt-1">{totalSellingValue.toLocaleString()}</p>
+           <div className="min-w-0">
+             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none truncate">{lang === 'ar' ? 'نواقص (أقل من ٥)' : 'Low Stock Alert'}</p>
+             <p className={`text-lg sm:text-xl font-black font-mono tabular-nums mt-1 ${lowStockItems > 0 ? 'text-rose-600' : 'text-slate-800'}`}>{lowStockItems}</p>
            </div>
         </div>
-        <div className="bg-white p-4 rounded-2xl border-2 border-slate-50 shadow-sm flex items-center gap-4">
-           <div className="p-3 bg-slate-50 text-slate-600 rounded-xl">
-             <TrendingUp size={24}/>
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-50 shadow-sm flex items-center gap-3 sm:gap-4 min-w-0">
+           <div className="p-2.5 sm:p-3 bg-emerald-50 text-emerald-600 rounded-xl shrink-0">
+             <DollarSign size={22}/>
            </div>
-           <div>
-             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{lang === 'ar' ? 'القيمة المتوقعة (ربح)' : 'Expected Profit'}</p>
-             <p className="text-xl font-black text-slate-800 mt-1">{(totalSellingValue - totalPurchaseValue).toLocaleString()}</p>
+           <div className="min-w-0">
+             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none truncate">{lang === 'ar' ? 'قيمة المخزون (بيع)' : 'Stock Value (Retail)'}</p>
+             <p className="text-lg sm:text-xl font-black font-mono tabular-nums text-emerald-600 mt-1 truncate">{totalSellingValue.toLocaleString()}</p>
+           </div>
+        </div>
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border-2 border-slate-50 shadow-sm flex items-center gap-3 sm:gap-4 min-w-0">
+           <div className="p-2.5 sm:p-3 bg-slate-50 text-slate-600 rounded-xl shrink-0">
+             <TrendingUp size={22}/>
+           </div>
+           <div className="min-w-0">
+             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none truncate">{lang === 'ar' ? 'القيمة المتوقعة (ربح)' : 'Expected Profit'}</p>
+             <p className="text-lg sm:text-xl font-black font-mono tabular-nums text-slate-800 mt-1 truncate">{(totalSellingValue - totalPurchaseValue).toLocaleString()}</p>
            </div>
         </div>
       </div>
 
-      <div className="flex bg-white p-1 rounded-xl shadow-md border-2 border-indigo-50 gap-1 w-full md:w-fit overflow-x-auto">
+      <div className="flex bg-white p-1 rounded-xl shadow-md border-2 border-indigo-50 gap-1 w-full lg:w-fit overflow-x-auto pos-scrollbar">
         <button 
           id="tab-products"
           onClick={() => { console.log("Tab: products"); setTab('products'); }}
-          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'products' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+          className={`px-4 sm:px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'products' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-50'}`}
         >
           {lang === 'ar' ? 'الأصناف' : 'Products'}
         </button>
         <button 
           id="tab-warehouses"
           onClick={() => { console.log("Tab: warehouses"); setTab('warehouses'); }}
-          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'warehouses' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+          className={`px-4 sm:px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'warehouses' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-50'}`}
         >
           {lang === 'ar' ? 'المخازن' : 'Warehouses'}
         </button>
         <button 
           id="tab-categories"
           onClick={() => { console.log("Tab: categories"); setTab('categories'); }}
-          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'categories' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+          className={`px-4 sm:px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'categories' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-50'}`}
         >
           {lang === 'ar' ? 'الأقسام' : 'Categories'}
         </button>
         <button 
           id="tab-transfers"
           onClick={() => { console.log("Tab: transfers"); setTab('transfers'); }}
-          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'transfers' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+          className={`px-4 sm:px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'transfers' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-50'}`}
         >
           {lang === 'ar' ? 'تحويلات مخزنية' : 'Stock Transfers'}
         </button>
         <button 
           id="tab-adjustments"
           onClick={() => { console.log("Tab: adjustments"); setTab('adjustments'); }}
-          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'adjustments' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+          className={`px-4 sm:px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'adjustments' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-50'}`}
         >
           {lang === 'ar' ? 'تعديل أرصدة' : 'Stock Adjustment'}
         </button>
         <button 
           id="tab-movements"
           onClick={() => { console.log("Tab: movements"); setTab('movements'); }}
-          className={`px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'movements' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'text-slate-600 hover:bg-slate-50'}`}
+          className={`px-4 sm:px-6 py-2.5 rounded-lg text-xs font-black transition-all uppercase tracking-tight whitespace-nowrap ${tab === 'movements' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-50'}`}
         >
           {lang === 'ar' ? 'سجل الحركات' : 'Movement Log'}
         </button>
@@ -3249,8 +3577,8 @@ const StockTransferManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
   const whProducts = products.filter(p => p.warehouseId === fromWh);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <Card className="p-6 md:col-span-1 border-2 border-indigo-50 rounded-2xl shadow-lg">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <Card className="p-5 sm:p-6 lg:col-span-1 border-2 border-indigo-50 rounded-2xl shadow-lg">
         <h3 className="font-black text-xl text-indigo-800 mb-6 flex items-center gap-2">
           <RefreshCcw size={24}/> {lang === 'ar' ? 'تحويل مخزني جديد' : 'New Stock Transfer'}
         </h3>
@@ -3298,7 +3626,7 @@ const StockTransferManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
         </form>
       </Card>
 
-      <Card className="p-6 md:col-span-2 border-2 border-slate-50 rounded-2xl shadow-lg">
+      <Card className="p-5 sm:p-6 lg:col-span-2 border-2 border-slate-50 rounded-2xl shadow-lg">
         <h3 className="font-black text-xl text-slate-800 mb-6 flex items-center gap-2">
           <FileText size={24} className="text-slate-400"/> {lang === 'ar' ? 'تاريخ التحويلات' : 'Transfer History'}
         </h3>
@@ -3406,8 +3734,8 @@ const StockAdjustmentManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
   const whProducts = products.filter(p => p.warehouseId === selectedWhId);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <Card className="p-6 md:col-span-1 border-2 border-amber-50 rounded-2xl shadow-lg">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <Card className="p-5 sm:p-6 lg:col-span-1 border-2 border-amber-50 rounded-2xl shadow-lg">
         <h3 className="font-black text-xl text-amber-800 mb-6 flex items-center gap-2">
           <Settings2 size={24}/> {lang === 'ar' ? 'تعديل رصيد يدوي' : 'Manual Adjustment'}
         </h3>
@@ -3449,7 +3777,7 @@ const StockAdjustmentManager = memo(({ lang }: { lang: 'ar' | 'en' }) => {
         </form>
       </Card>
 
-      <Card className="p-6 md:col-span-2 border-2 border-slate-50 rounded-2xl shadow-lg">
+      <Card className="p-5 sm:p-6 lg:col-span-2 border-2 border-slate-50 rounded-2xl shadow-lg">
         <h3 className="font-black text-xl text-slate-800 mb-6 flex items-center gap-2">
           <History size={24} className="text-slate-400"/> {lang === 'ar' ? 'آخر التعديلات اليدوية' : 'Recent Adjustments'}
         </h3>
@@ -3502,8 +3830,8 @@ const StockMovementLog = memo(({ lang }: { lang: 'ar' | 'en' }) => {
   }, []);
 
   return (
-    <Card className="p-6 border-2 border-slate-100 rounded-2xl shadow-xl">
-      <div className="flex justify-between items-center mb-8">
+    <Card className="p-4 sm:p-6 border-2 border-slate-100 rounded-2xl shadow-xl">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6 sm:mb-8">
         <div>
           <h3 className="font-black text-2xl text-slate-800 tracking-tight flex items-center gap-3">
              <div className="p-2 bg-slate-800 text-white rounded-xl">
@@ -3599,7 +3927,7 @@ const StockMovementLog = memo(({ lang }: { lang: 'ar' | 'en' }) => {
   );
 });
 
-const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, logoTimestamp, companyName, systemUser }: { lang: 'ar' | 'en', currency?: string, initialHeldSale?: any, onClearResume?: () => void, logo?: string, logoTimestamp?: number, companyName?: string, systemUser?: SystemUser | null }) => {
+const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, initialEditSale, onClearEdit, onOpenHeldSales, logo, logoTimestamp, companyName, systemUser, userSettings }: { lang: 'ar' | 'en', currency?: string, initialHeldSale?: any, onClearResume?: () => void, initialEditSale?: any, onClearEdit?: () => void, onOpenHeldSales?: () => void, logo?: string, logoTimestamp?: number, companyName?: string, systemUser?: SystemUser | null, userSettings?: UserSettings | null }) => {
   const t = translations[lang];
   const curr = useMemo(() => currency || "EGP", [currency]);
   const [sales, setSales] = useState<any[]>([]);
@@ -3610,26 +3938,55 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
   const [productSearch, setProductSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [originalEditingItems, setOriginalEditingItems] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
   const [warehouses, setWarehouses] = useState<any[]>([]);
-  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("");
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(userSettings?.defaultWarehouseId || systemUser?.warehouseId || "");
   const [safes, setSafes] = useState<any[]>([]);
-  const [selectedSafeId, setSelectedSafeId] = useState<string>("");
+  const [selectedSafeId, setSelectedSafeId] = useState<string>(userSettings?.defaultSafeId || systemUser?.safeId || "");
+  const [heldSalesCount, setHeldSalesCount] = useState<number>(0);
+  const [holdNote, setHoldNote] = useState<string>("");
+  const [previewInvoice, setPreviewInvoice] = useState<PreviewInvoiceData | null>(null);
+  const [previewFormat, setPreviewFormat] = useState<PrintPaperFormat>("80mm");
+  const [previewShowSend, setPreviewShowSend] = useState<boolean>(false);
+  const [saleToDelete, setSaleToDelete] = useState<any>(null);
+  const [deletingSale, setDeletingSale] = useState<boolean>(false);
+  const [saleFeedback, setSaleFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [savingQuickCustomer, setSavingQuickCustomer] = useState<boolean>(false);
+  const [showConfirmSaveModal, setShowConfirmSaveModal] = useState<boolean>(false);
+  const [savingInvoice, setSavingInvoice] = useState<boolean>(false);
+  const [lastSavedSale, setLastSavedSale] = useState<any | null>(null);
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "warehouses"), (snapshot) => {
       setWarehouses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (error) => handleFirestoreError(error, OperationType.LIST, "warehouses"));
-    return () => unsub();
+    const unsubHeld = onSnapshot(collection(db, "held_sales"), (snapshot) => {
+      setHeldSalesCount(snapshot.size);
+    });
+    return () => { unsub(); unsubHeld(); };
   }, []);
 
 
   useEffect(() => {
     if (initialHeldSale) {
+      setEditingId(null);
+      setOriginalEditingItems([]);
       setCustomer(initialHeldSale.customerName || "");
+      setCustomerPhone(initialHeldSale.customerPhone || "");
       setSelectedItems(initialHeldSale.items || []);
       setPaidAmount(initialHeldSale.paidAmount?.toString() || "");
       setDiscount(initialHeldSale.discount?.toString() || "");
+      if (lockTaxZero) {
+        setTaxRate(0);
+      } else if (typeof initialHeldSale.taxRate === 'number') {
+        setTaxRate(initialHeldSale.taxRate);
+      }
+      if (initialHeldSale.paymentMethod) setPaymentMethod(initialHeldSale.paymentMethod);
+      if (Array.isArray(initialHeldSale.payments)) setPayments(initialHeldSale.payments);
+      if (initialHeldSale.warehouseId) setSelectedWarehouseId(initialHeldSale.warehouseId);
+      if (initialHeldSale.safeId) setSelectedSafeId(initialHeldSale.safeId);
+      if (initialHeldSale.note) setHoldNote(initialHeldSale.note);
       const removeHeld = async () => {
         try { await deleteDoc(doc(db, "held_sales", initialHeldSale.id)); } catch(e) {}
       };
@@ -3652,24 +4009,76 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [searchCustomer, setSearchCustomer] = useState("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("all");
+  const [minAmountFilter, setMinAmountFilter] = useState<string>("");
+  const [maxAmountFilter, setMaxAmountFilter] = useState<string>("");
+  const [returnConfirmDeleteId, setReturnConfirmDeleteId] = useState<string | null>(null);
   const [sortField, setSortField] = useState<string>("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   
   // Form fields
   const [customer, setCustomer] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [selectedItems, setSelectedItems] = useState<any[]>([]);
   const printFrameRef = useRef<HTMLIFrameElement>(null);
-  const [taxRate, setTaxRate] = useState(14); // Default 14%
+  const [lockTaxZero, setLockTaxZero] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('pos_lock_tax_zero') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [taxRate, setTaxRate] = useState<number>(() => {
+    try {
+      if (localStorage.getItem('pos_lock_tax_zero') === 'true') return 0;
+    } catch {}
+    return userSettings?.defaultTaxRate ?? 14;
+  });
   const [discount, setDiscount] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'bank' | 'vodafone' | 'instapay'>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'bank' | 'vodafone' | 'instapay'>(userSettings?.defaultPaymentMethod || 'cash');
   const [status, setStatus] = useState<'paid' | 'booked'>('paid');
   const [barcodeInput, setBarcodeInput] = useState("");
   const [paidAmount, setPaidAmount] = useState<string>("");
   const [payments, setPayments] = useState<{method: string, amount: number}[]>([]);
-  const [showNumpad, setShowNumpad] = useState(false);
+  const [showNumpad, setShowNumpad] = useState(userSettings?.showPosNumpad ?? false);
   const [holding, setHolding] = useState(false);
   const [showCartMobile, setShowCartMobile] = useState(false);
+
+  const handleToggleLockTaxZero = () => {
+    const next = !lockTaxZero;
+    setLockTaxZero(next);
+    try {
+      localStorage.setItem('pos_lock_tax_zero', String(next));
+    } catch {}
+    if (next) {
+      setTaxRate(0);
+    } else {
+      setTaxRate(userSettings?.defaultTaxRate ?? 0);
+    }
+  };
+
+  // Apply personal user settings defaults when user settings load/change
+  useEffect(() => {
+    if (!userSettings) return;
+    if (userSettings.defaultWarehouseId) setSelectedWarehouseId(userSettings.defaultWarehouseId);
+    if (userSettings.defaultSafeId) setSelectedSafeId(userSettings.defaultSafeId);
+    if (userSettings.defaultPaymentMethod) setPaymentMethod(userSettings.defaultPaymentMethod);
+    if (lockTaxZero) {
+      setTaxRate(0);
+    } else if (typeof userSettings.defaultTaxRate === 'number') {
+      setTaxRate(userSettings.defaultTaxRate);
+    }
+    setShowNumpad(!!userSettings.showPosNumpad);
+  }, [
+    userSettings?.defaultWarehouseId,
+    userSettings?.defaultSafeId,
+    userSettings?.defaultPaymentMethod,
+    userSettings?.defaultTaxRate,
+    userSettings?.showPosNumpad,
+    lockTaxZero,
+  ]);
   
+  const effectiveTaxRate = lockTaxZero ? 0 : (taxRate || 0);
   const discountVal = parseFloat(discount) || 0;
   const totalPayments = payments.reduce((sum, p) => sum + p.amount, 0);
   const paidVal = (parseFloat(paidAmount) || 0) + totalPayments;
@@ -3677,12 +4086,11 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
   const calculateSubtotal = () => selectedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const calculateTotal = () => {
     const sub = calculateSubtotal();
-    const taxVal = (taxRate || 0);
-    const withTax = sub + (sub * (taxVal / 100));
+    const withTax = sub + (sub * (effectiveTaxRate / 100));
     return withTax - discountVal;
   };
 
-  const totalAmount = useMemo(() => calculateTotal(), [selectedItems, discountVal, taxRate]);
+  const totalAmount = useMemo(() => calculateTotal(), [selectedItems, discountVal, effectiveTaxRate]);
   const remainingAmount = useMemo(() => totalAmount - paidVal, [totalAmount, paidVal]);
 
   const addPayment = (method: string) => {
@@ -3730,105 +4138,244 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
   }, []);
 
   const handleAddItem = useCallback((productId: string) => {
-    setProducts(prevProducts => {
-      const prod = prevProducts.find(p => p.id === productId);
-      if (!prod) return prevProducts;
-      
-      const availableStock = prod.quantity || 0;
+    const prod = products.find(p => p.id === productId);
+    if (!prod) return;
 
-      // Offer detection logic
-      let finalPrice = prod.sellingPrice || 0;
-      let isOfferActive = false;
-      if (prod.offerPrice && prod.offerPrice > 0 && prod.offerExpiry) {
-        const expiryDate = new Date(prod.offerExpiry);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        if (expiryDate >= today) {
-          finalPrice = prod.offerPrice;
-          isOfferActive = true;
-        }
+    const origQty = editingId
+      ? (originalEditingItems.find(i => i.productId === productId)?.quantity || 0)
+      : 0;
+    const availableStock = (prod.quantity || 0) + origQty;
+
+    // Offer detection logic
+    let finalPrice = prod.sellingPrice || 0;
+    let isOfferActive = false;
+    if (prod.offerPrice && prod.offerPrice > 0 && prod.offerExpiry) {
+      const expiryDate = new Date(prod.offerExpiry);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (expiryDate >= today) {
+        finalPrice = prod.offerPrice;
+        isOfferActive = true;
       }
-      
-      setSelectedItems(prevItems => {
-        const existing = prevItems.find(item => item.productId === productId);
-        if (existing) {
-          if (existing.quantity + 1 > availableStock) {
-            alert(lang === 'ar' ? `الكمية المطلوبة تتجاوز المخزون المتاح (${availableStock})` : `Requested quantity exceeds available stock (${availableStock})`);
-            return prevItems;
-          }
-          return prevItems.map(item => 
-            item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item
-          );
-        } else {
-          if (availableStock <= 0) {
-            alert(lang === 'ar' ? "هذا المنتج غير متوفر في المخزن" : "This product is out of stock");
-            return prevItems;
-          }
-          return [...prevItems, { 
-            productId: prod.id, 
-            name: prod.name, 
-            price: finalPrice, 
-            originalPrice: prod.sellingPrice,
-            isOffer: isOfferActive,
-            quantity: 1 
-          }];
-        }
+    }
+
+    const existing = selectedItems.find(item => item.productId === productId);
+    if (existing) {
+      if (existing.quantity + 1 > availableStock) {
+        setSaleFeedback({
+          type: 'error',
+          message: lang === 'ar'
+            ? `الكمية المطلوبة تتجاوز المخزون المتاح (${availableStock})`
+            : `Requested quantity exceeds available stock (${availableStock})`
+        });
+        return;
+      }
+      setSelectedItems(prevItems =>
+        prevItems.map(item =>
+          item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item
+        )
+      );
+      return;
+    }
+
+    if (availableStock <= 0) {
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "هذا المنتج غير متوفر في المخزن" : "This product is out of stock"
       });
-      return prevProducts;
+      return;
+    }
+
+    setSelectedItems(prevItems => {
+      const alreadyInCart = prevItems.find(item => item.productId === productId);
+      if (alreadyInCart) {
+        if (alreadyInCart.quantity + 1 > availableStock) return prevItems;
+        return prevItems.map(item =>
+          item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [
+        ...prevItems,
+        {
+          productId: prod.id,
+          name: prod.name,
+          price: finalPrice,
+          originalPrice: prod.sellingPrice,
+          isOffer: isOfferActive,
+          quantity: 1
+        }
+      ];
     });
-  }, [products, lang]);
+  }, [products, selectedItems, lang, editingId, originalEditingItems]);
 
   const handleRemoveItem = useCallback((productId: string) => {
     setSelectedItems(prev => prev.filter(item => item.productId !== productId));
   }, []);
 
   const handleEdit = useCallback((sale: any) => {
+    const clonedItems = (sale.items || []).map((i: any) => ({ ...i }));
+    const matchedCust = customers.find(
+      (c) => c.name?.trim().toLowerCase() === (sale.customerName || "").trim().toLowerCase()
+    );
     setEditingId(sale.id);
-    setCustomer(sale.customerName);
-    setSelectedItems(sale.items || []);
-    setDiscount((sale.discount || 0).toString());
-    setPaidAmount((sale.paidAmount || 0).toString());
+    setOriginalEditingItems(clonedItems);
+    setCustomer(sale.customerName || "");
+    setCustomerPhone(sale.customerPhone || matchedCust?.phone || "");
+    setSelectedItems(clonedItems);
+    setDiscount((sale.discount ?? 0).toString());
+    setTaxRate(lockTaxZero ? 0 : (typeof sale.taxRate === 'number' ? sale.taxRate : (userSettings?.defaultTaxRate ?? 14)));
+    const existingPayments = Array.isArray(sale.payments) ? sale.payments : [];
+    setPayments(existingPayments);
+    const paymentsSum = existingPayments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+    const remainingPaidInput = Math.max(0, Number(sale.paidAmount || 0) - paymentsSum);
+    setPaidAmount(remainingPaidInput > 0 ? remainingPaidInput.toString() : "");
+    if (sale.paymentMethod && sale.paymentMethod !== 'mixed') {
+      setPaymentMethod(sale.paymentMethod);
+    }
+    if (sale.warehouseId) setSelectedWarehouseId(sale.warehouseId);
+    if (sale.safeId) setSelectedSafeId(sale.safeId);
+    setHoldNote(sale.note || "");
+    setSaleFeedback({
+      type: 'success',
+      message: lang === 'ar'
+        ? `وضع تعديل الفاتورة ${sale.invoiceNo || ""} — يمكنك تعديل الأصناف أو العميل ثم الحفظ`
+        : `Editing invoice ${sale.invoiceNo || ""} — modify items or customer then save`
+    });
     setShowForm(true);
-  }, []);
+  }, [customers, userSettings?.defaultTaxRate, lockTaxZero, lang]);
+
+  useEffect(() => {
+    if (initialEditSale) {
+      handleEdit(initialEditSale);
+      onClearEdit?.();
+    }
+  }, [initialEditSale, handleEdit, onClearEdit]);
 
   const resetForm = () => {
     setEditingId(null);
+    setOriginalEditingItems([]);
     setCustomer("");
+    setCustomerPhone("");
     setSelectedItems([]);
     setDiscount("");
     setPaidAmount("");
+    setPayments([]);
+    setHoldNote("");
     setShowForm(false);
   };
 
   const clearSale = () => {
     setEditingId(null);
+    setOriginalEditingItems([]);
     setCustomer("");
+    setCustomerPhone("");
     setSelectedItems([]);
     setDiscount("");
     setPaidAmount("");
     setPayments([]);
     setBarcodeInput("");
-    setPaymentMethod('cash');
+    setHoldNote("");
+    setPaymentMethod(userSettings?.defaultPaymentMethod || 'cash');
+    setTaxRate(lockTaxZero ? 0 : (userSettings?.defaultTaxRate ?? 14));
+  };
+
+  const handleQuickAddCustomer = async () => {
+    const trimmedName = customer.trim();
+    const trimmedPhone = customerPhone.trim().slice(0, 30);
+    if (!trimmedName) {
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "برجاء إدخال اسم العميل أولاً" : "Please enter customer name first"
+      });
+      return;
+    }
+    setSavingQuickCustomer(true);
+    setSaleFeedback(null);
+    try {
+      const existing = customers.find(
+        (c) => c.name?.trim().toLowerCase() === trimmedName.toLowerCase()
+      );
+      if (existing) {
+        if (trimmedPhone && existing.phone !== trimmedPhone) {
+          await updateDoc(doc(db, "customers", existing.id), {
+            phone: trimmedPhone,
+            updatedAt: serverTimestamp(),
+          });
+          setSaleFeedback({
+            type: 'success',
+            message: lang === 'ar'
+              ? `تم تحديث رقم هاتف العميل "${trimmedName}" في قسم العملاء`
+              : `Updated phone for customer "${trimmedName}" in Customers`
+          });
+        } else {
+          setSaleFeedback({
+            type: 'success',
+            message: lang === 'ar'
+              ? `العميل "${trimmedName}" مسجل بالفعل في قسم العملاء`
+              : `Customer "${trimmedName}" is already saved in Customers`
+          });
+        }
+      } else {
+        await addDoc(collection(db, "customers"), {
+          name: trimmedName.slice(0, 100),
+          phone: trimmedPhone,
+          createdAt: serverTimestamp(),
+        });
+        setSaleFeedback({
+          type: 'success',
+          message: lang === 'ar'
+            ? `تمت إضافة العميل "${trimmedName}" إلى قسم العملاء بنجاح`
+            : `Customer "${trimmedName}" added to Customers successfully`
+        });
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "customers");
+    } finally {
+      setSavingQuickCustomer(false);
+    }
   };
 
   const handleHoldInvoice = async (silent = false, status = 'held') => {
-    if (selectedItems.length === 0) return;
+    if (selectedItems.length === 0) {
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "أضف صنفاً واحداً على الأقل قبل حجز الفاتورة" : "Add at least one item before reserving the invoice"
+      });
+      return;
+    }
     setHolding(true);
+    setSaleFeedback(null);
     try {
+      const matchedCustomer = customers.find(
+        (c) => c.name?.toLowerCase() === customer.trim().toLowerCase()
+      );
       await addDoc(collection(db, "held_sales"), {
-        customerName: customer || (lang === 'ar' ? "عميل عابر" : "Walk-in Customer"),
+        customerName: customer.trim() || (lang === 'ar' ? "عميل عابر" : "Walk-in Customer"),
+        customerPhone: customerPhone.trim() || matchedCustomer?.phone || "",
         items: selectedItems,
+        subtotal: calculateSubtotal(),
+        discount: discountVal,
+        taxRate: effectiveTaxRate,
         total: totalAmount,
         paidAmount: paidVal,
         payments: payments,
-        remainingAmount: totalAmount - paidVal,
-        discount: discountVal,
+        remainingAmount: Math.max(0, totalAmount - paidVal),
+        paymentMethod,
+        warehouseId: selectedWarehouseId || "",
+        safeId: selectedSafeId || "",
+        note: holdNote.trim(),
         status: status,
+        createdBy: systemUser?.fullName || systemUser?.username || "Staff",
         createdAt: serverTimestamp()
       });
       clearSale();
       if (!silent) {
-        alert(lang === 'ar' ? "تم حجز الفاتورة بنجاح" : "Invoice held successfully");
+        setSaleFeedback({
+          type: 'success',
+          message: lang === 'ar'
+            ? "تم حجز الفاتورة بنجاح ونقلها إلى قسم حجوزات الفواتير — يمكنك استكمالها في أي وقت"
+            : "Invoice reserved successfully in Held Invoices — resume it anytime"
+        });
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, "held_sales");
@@ -3837,22 +4384,93 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
     }
   };
 
-  const handleDeleteSale = async (id: string) => {
-    if (!window.confirm(lang === 'ar' ? 'هل أنت متأكد من حذف هذه الفاتورة؟ ستتأثر إحصائيات النظام.' : 'Are you sure you want to delete this invoice? System stats will be affected.')) return;
+  const confirmDeleteSaleWithRestore = async () => {
+    if (!saleToDelete) return;
+    setDeletingSale(true);
+    setSaleFeedback(null);
     try {
-      await deleteDoc(doc(db, "sales", id));
-      alert(lang === 'ar' ? "تم الحذف بنجاح" : "Deleted successfully");
+      const result = await deleteSaleAndRestoreStock(saleToDelete, systemUser);
+      const invLabel = saleToDelete.invoiceNo || saleToDelete.id;
+      setSaleToDelete(null);
+      setSaleFeedback({
+        type: 'success',
+        message: result.alreadyReturned
+          ? (lang === 'ar'
+              ? `تم حذف الفاتورة ${invLabel} بنجاح (كانت أصنافها مسترجعة مسبقاً)`
+              : `Invoice ${invLabel} deleted (items were already returned)`)
+          : (lang === 'ar'
+              ? `تم حذف الفاتورة ${invLabel} واسترجاع ${result.restoredUnitsCount} وحدة (${result.restoredItemsCount} صنف) إلى المخزون بنجاح`
+              : `Invoice ${invLabel} deleted and ${result.restoredUnitsCount} units (${result.restoredItemsCount} items) restored to stock`)
+      });
     } catch (err: any) {
-      handleFirestoreError(err, OperationType.DELETE, "sales/" + id);
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? `تعذر حذف الفاتورة: ${err?.message || ""}` : `Failed to delete invoice: ${err?.message || ""}`
+      });
+      handleFirestoreError(err, OperationType.DELETE, "sales/" + saleToDelete.id);
+    } finally {
+      setDeletingSale(false);
     }
+  };
+
+  const openPreviewForCart = (fmt: PrintPaperFormat = "80mm", showSend = false, passedInvoiceNo?: string) => {
+    if (selectedItems.length === 0) {
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "السلة فارغة — أضف أصنافاً للمعاينة أو الطباعة" : "Cart is empty — add items to preview or print"
+      });
+      return;
+    }
+    const subtotal = calculateSubtotal();
+    const disc = parseFloat(discount) || 0;
+    const taxAmt = Math.max(0, ((subtotal - disc) * effectiveTaxRate) / 100);
+    const total = calculateTotal();
+    const paid = paidVal;
+    const matchedCustomer = customers.find(
+      (c) => c.name?.toLowerCase() === customer.trim().toLowerCase()
+    );
+    setPreviewInvoice({
+      invoiceNo: passedInvoiceNo || `SAL-${Date.now().toString().slice(-6)}`,
+      date: new Date().toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US'),
+      customerName: customer.trim() || (lang === 'ar' ? "عميل نقدي" : "Walk-in Customer"),
+      customerPhone: customerPhone.trim() || matchedCustomer?.phone || "",
+      customerEmail: matchedCustomer?.email || "",
+      items: selectedItems.map((it: any) => ({
+        name: it.name,
+        quantity: Number(it.quantity || 1),
+        price: Number(it.price || 0),
+        total: Number(it.price || 0) * Number(it.quantity || 1),
+      })),
+      subtotal,
+      discount: disc,
+      taxRate: effectiveTaxRate,
+      taxAmount: taxAmt,
+      total,
+      paidAmount: paid,
+      remainingAmount: Math.max(0, total - paid),
+      paymentMethod,
+      status: total - paid <= 0 ? 'paid' : 'partial',
+      note: holdNote.trim(),
+      cashierName: systemUser?.fullName || systemUser?.username || "",
+    });
+    setPreviewFormat(fmt);
+    setPreviewShowSend(showSend);
+  };
+
+  const openPreviewForSale = (sale: any, fmt: PrintPaperFormat = "80mm", showSend = false) => {
+    setPreviewInvoice(buildPreviewInvoiceFromSale(sale, customers, lang));
+    setPreviewFormat(fmt);
+    setPreviewShowSend(showSend);
   };
 
   const handleReturnSale = async (sale: any) => {
     if (sale.status === 'returned') {
-      alert(lang === 'ar' ? "هذه الفاتورة مرتجعة بالفعل" : "This invoice is already returned");
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "هذه الفاتورة مرتجعة بالفعل" : "This invoice is already returned"
+      });
       return;
     }
-    if (!window.confirm(lang === 'ar' ? 'هل أنت متأكد من إرجاع هذه الفاتورة؟ ستتم إعادة المنتجات للمخزن.' : 'Are you sure you want to return this invoice? Items will be returned to stock.')) return;
 
     try {
       const batch = writeBatch(db);
@@ -3864,32 +4482,42 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
         updatedAt: serverTimestamp()
       });
 
-      // Increase stock for each item
+      // Increase stock for each item (guard against deleted products)
       if (sale.items && Array.isArray(sale.items)) {
         for (const item of sale.items) {
           if (item.productId) {
             const productRef = doc(db, "products", item.productId);
-            batch.update(productRef, {
-              quantity: increment(item.quantity || 0)
-            });
+            const prodSnap = await getDoc(productRef);
+            if (prodSnap.exists()) {
+              batch.update(productRef, {
+                quantity: increment(item.quantity || 0)
+              });
+            }
           }
         }
       }
 
-      // Add actual return record
+      // Add actual return record (includes invoiceNo required by firestore.rules)
       const returnRef = doc(collection(db, "sales_returns"));
       batch.set(returnRef, {
+        invoiceNo: sale.invoiceNo || sale.id,
         originalInvoiceId: sale.id,
-        originalInvoiceNo: sale.invoiceNo,
-        customerName: sale.customerName,
-        items: sale.items,
-        total: sale.total,
-        reason: lang === 'ar' ? "إرجاع كامل" : "Full Return",
+        originalInvoiceNo: sale.invoiceNo || sale.id,
+        customerName: sale.customerName || "",
+        items: sale.items || [],
+        total: Number(sale.total || sale.amount || 0),
+        amount: Number(sale.total || sale.amount || 0),
+        reason: lang === 'ar' ? "إرجاع كامل للمخزون" : "Full Return to Stock",
         createdAt: serverTimestamp()
       });
 
       await batch.commit();
-      alert(lang === 'ar' ? "تم إرجاع الفاتورة بنجاح" : "Invoice returned successfully");
+      setSaleFeedback({
+        type: 'success',
+        message: lang === 'ar'
+          ? `تم إرجاع الفاتورة ${sale.invoiceNo || ''} واسترجاع الأصناف للمخزون بنجاح`
+          : `Invoice ${sale.invoiceNo || ''} returned and items restored to stock`
+      });
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "sales_returns");
     }
@@ -3897,7 +4525,10 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
 
   const handlePrint = (printerId?: string, passedInvoiceNo?: string) => {
     if (selectedItems.length === 0) {
-      alert(lang === 'ar' ? "السلة فارغة" : "Cart is empty");
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "السلة فارغة — أضف أصنافاً للطباعة" : "Cart is empty — add items to print"
+      });
       return;
     }
 
@@ -3920,9 +4551,10 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
 
     const subtotal = calculateSubtotal();
     const total = calculateTotal();
-    const discountVal = parseFloat(discount) || 0;
-    const paidVal = parseFloat(paidAmount) || 0;
-    const remaining = total - paidVal;
+    const printedTax = subtotal * (effectiveTaxRate / 100);
+    const printedDiscount = parseFloat(discount) || 0;
+    const printedPaid = (parseFloat(paidAmount) || 0) + totalPayments;
+    const printedRemaining = total - printedPaid;
     const effectiveCustomer = customer.trim() || (lang === 'ar' ? "عميل نقدي" : "Cash Customer");
     const invoiceNoToPrint = passedInvoiceNo || `SAL-${Date.now().toString().slice(-6)}`;
 
@@ -4028,7 +4660,7 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
         </head>
         <body>
           <div class="receipt-header">
-            ${pc.showLogo && (logo || settings?.logoPath) ? `<img src="${logo || settings.logoPath}?t=${logoTimestamp || Date.now()}" class="logo" />` : ''}
+            ${pc.showLogo && (logo || settings?.logoPath) ? `<img src="${getLogoSrc(logo || settings.logoPath, logoTimestamp || Date.now())}" class="logo" />` : ''}
             <h2>${companyName || settings?.companyName || (lang === 'ar' ? 'اسم المتجر' : 'Store Name')}</h2>
             ${(settings?.governorate) ? `<p>${settings.governorate} - ${settings.address || ''}</p>` : `<p>${lang === 'ar' ? 'فرع الرياض - حي العليا' : 'Riyadh Branch - Olaya'}</p>`}
             ${(settings?.phone) ? `<p>${lang === 'ar' ? 'هاتف' : 'Tel'}: ${settings.phone}</p>` : ''}
@@ -4095,9 +4727,14 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
               <span>${lang === 'ar' ? 'المجموع' : 'Subtotal'}</span>
               <span class="mono">${subtotal.toFixed(2)}</span>
             </div>
+            ${effectiveTaxRate > 0 ? `
+            <div class="total-row">
+              <span>${lang === 'ar' ? `الضريبة (${effectiveTaxRate}%)` : `Tax (${effectiveTaxRate}%)`}</span>
+              <span class="mono">${printedTax.toFixed(2)}</span>
+            </div>` : ''}
             <div class="total-row">
               <span>${lang === 'ar' ? 'الخصم' : 'Discount'}</span>
-              <span class="mono">${discountVal.toFixed(2)}</span>
+              <span class="mono">${printedDiscount.toFixed(2)}</span>
             </div>
             <div class="total-row grand-total">
               <span>${lang === 'ar' ? 'الإجمالي' : 'Grand Total'}</span>
@@ -4105,11 +4742,11 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
             </div>
             <div class="total-row" style="margin-top:4px; font-size:10px;">
               <span>${lang === 'ar' ? 'المدفوع' : 'Paid'}</span>
-              <span class="mono">${paidVal.toFixed(2)}</span>
+              <span class="mono">${printedPaid.toFixed(2)}</span>
             </div>
             <div class="total-row" style="font-size:10px;">
               <span>${lang === 'ar' ? 'المتبقي' : 'Balance'}</span>
-              <span class="mono">${Math.abs(remaining).toFixed(2)}</span>
+              <span class="mono">${Math.abs(printedRemaining).toFixed(2)}</span>
             </div>
           </div>
 
@@ -4133,8 +4770,9 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
           
           // Small delay to ensure styles/fonts are ready before printing
           setTimeout(() => {
+            frame.contentWindow?.focus();
             frame.contentWindow?.print();
-          }, 500);
+          }, 350);
         }
       }
     };
@@ -4149,48 +4787,96 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
 
   const handleSaveSales = async (): Promise<string | undefined> => {
     if (selectedItems.length === 0) {
-      alert(lang === 'ar' ? "برجاء اختيار أصناف أولاً" : "Please select items first");
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "برجاء اختيار أصناف أولاً" : "Please select items first"
+      });
       return;
     }
     
     const subtotal = calculateSubtotal();
+    const maxDiscPct = userSettings?.maxDiscountPercent ?? 100;
+    if (discountVal > 0 && subtotal > 0 && maxDiscPct < 100) {
+      const appliedPct = (discountVal / subtotal) * 100;
+      if (appliedPct > maxDiscPct + 0.01) {
+        setSaleFeedback({
+          type: 'error',
+          message: lang === 'ar'
+            ? `الخصم المطبق (${appliedPct.toFixed(1)}%) يتجاوز الحد الأقصى المسموح لحسابك (${maxDiscPct}%)`
+            : `Applied discount (${appliedPct.toFixed(1)}%) exceeds your allowed limit (${maxDiscPct}%)`
+        });
+        return;
+      }
+    }
     const total = calculateTotal();
     const remaining = total - paidVal;
     const effectiveCustomer = customer.trim() || (lang === 'ar' ? "عميل نقدي" : "Cash Customer");
-    const invoiceNo = editingId ? (await getDoc(doc(db, "sales", editingId))).data()?.invoiceNo : `SAL-${Date.now().toString().slice(-6)}`;
+    const effectivePhone = customerPhone.trim().slice(0, 30);
+    const existingSaleSnap = editingId ? await getDoc(doc(db, "sales", editingId)) : null;
+    const invoiceNo = editingId
+      ? (existingSaleSnap?.data()?.invoiceNo || `SAL-${Date.now().toString().slice(-6)}`)
+      : `SAL-${Date.now().toString().slice(-6)}`;
     
-    // FINAL STOCK CHECK
+    // Build original quantities map when editing so we only check/apply the stock delta
+    const origQtyMap = new Map<string, number>();
+    if (editingId) {
+      for (const orig of originalEditingItems) {
+        if (orig.productId) {
+          origQtyMap.set(orig.productId, (origQtyMap.get(orig.productId) || 0) + Number(orig.quantity || 0));
+        }
+      }
+    }
+    const newQtyMap = new Map<string, number>();
     for (const item of selectedItems) {
-       const prodDoc = products.find(p => p.id === item.productId);
-       if (!prodDoc || (prodDoc.quantity || 0) < item.quantity) {
-          alert(lang === 'ar' 
-             ? `عذراً، المنتج "${item.name}" نفد أو الكمية المطلوبة غير متوفرة حالياً` 
-             : `Sorry, product "${item.name}" is out of stock or requested quantity is unavailable`);
-          return;
-       }
+      if (item.productId) {
+        newQtyMap.set(item.productId, (newQtyMap.get(item.productId) || 0) + Number(item.quantity || 0));
+      }
+    }
+
+    // FINAL STOCK CHECK (net additional units required)
+    for (const item of selectedItems) {
+      const prodDoc = products.find(p => p.id === item.productId);
+      const neededDelta = Number(item.quantity || 0) - (origQtyMap.get(item.productId) || 0);
+      if (neededDelta > 0 && (!prodDoc || (prodDoc.quantity || 0) < neededDelta)) {
+        setSaleFeedback({
+          type: 'error',
+          message: lang === 'ar'
+            ? `عذراً، المنتج "${item.name}" نفد أو الكمية المطلوبة غير متوفرة حالياً`
+            : `Sorry, product "${item.name}" is out of stock or requested quantity is unavailable`
+        });
+        return;
+      }
     }
 
     try {
       const batch = writeBatch(db);
 
-      // AUTO-ADD CUSTOMER IF NEW AND NOT EMPTY
+      // AUTO-ADD OR UPDATE CUSTOMER WITH PHONE IN CUSTOMERS COLLECTION
       if (customer.trim()) {
-        const customerExists = customers.some(c => c.name.trim().toLowerCase() === customer.trim().toLowerCase());
-        if (!customerExists) {
+        const existingCust = customers.find(c => c.name?.trim().toLowerCase() === customer.trim().toLowerCase());
+        if (!existingCust) {
           const custRef = doc(collection(db, "customers"));
           batch.set(custRef, {
-            name: customer.trim(),
+            name: customer.trim().slice(0, 100),
+            phone: effectivePhone,
             createdAt: serverTimestamp()
+          });
+        } else if (effectivePhone && !existingCust.phone) {
+          batch.update(doc(db, "customers", existingCust.id), {
+            phone: effectivePhone,
+            updatedAt: serverTimestamp()
           });
         }
       }
 
       const saleData = {
+        invoiceNo,
         customerName: effectiveCustomer,
+        customerPhone: effectivePhone,
         items: selectedItems,
         subtotal: subtotal || 0,
         discount: discountVal || 0,
-        taxRate: taxRate || 0,
+        taxRate: effectiveTaxRate,
         total: total || 0,
         amount: total || 0, // For compatibility with summary
         paidAmount: paidVal || 0,
@@ -4200,6 +4886,7 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
         status: status || 'paid',
         warehouseId: selectedWarehouseId,
         safeId: selectedSafeId,
+        note: holdNote.trim(),
         updatedAt: serverTimestamp(),
         createdBy: systemUser?.username || auth.currentUser?.uid || 'system',
         creatorId: systemUser?.id || auth.currentUser?.uid || 'system'
@@ -4207,11 +4894,25 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
 
       if (editingId) {
         batch.update(doc(db, "sales", editingId), saleData);
+
+        // RECONCILE STOCK DELTAS ON EDIT (positive delta = deduct more, negative delta = restore to stock)
+        const allProductIds = new Set<string>([...origQtyMap.keys(), ...newQtyMap.keys()]);
+        for (const prodId of allProductIds) {
+          const delta = (newQtyMap.get(prodId) || 0) - (origQtyMap.get(prodId) || 0);
+          if (delta !== 0) {
+            const prodRef = doc(db, "products", prodId);
+            const prodSnap = await getDoc(prodRef);
+            if (prodSnap.exists()) {
+              batch.update(prodRef, {
+                quantity: increment(-delta)
+              });
+            }
+          }
+        }
       } else {
         const saleRef = doc(collection(db, "sales"));
         batch.set(saleRef, { 
           ...saleData,
-          invoiceNo, 
           createdAt: serverTimestamp() 
         });
 
@@ -4225,21 +4926,147 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
       }
 
       await batch.commit();
-      alert(lang === 'ar' ? "تم حفظ الفاتورة بنجاح" : "Invoice saved successfully");
+      setLastSavedSale({ ...saleData, id: editingId || invoiceNo, createdAt: { toDate: () => new Date() } });
+      setSaleFeedback({
+        type: 'success',
+        message: editingId
+          ? (lang === 'ar' ? `تم حفظ تعديلات الفاتورة ${invoiceNo} وتحديث المخزون بنجاح` : `Invoice ${invoiceNo} updated and stock reconciled`)
+          : (lang === 'ar' ? `تم حفظ الفاتورة ${invoiceNo} بنجاح` : `Invoice ${invoiceNo} saved successfully`)
+      });
       return invoiceNo;
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "sales");
     }
   };
 
+  // Direct Save & Print (no confirmation modal)
+  const handleDirectSaveAndPrint = async () => {
+    if (savingInvoice) return;
+    if (selectedItems.length === 0) {
+      if (lastSavedSale) {
+        handleThermalPrint(lastSavedSale);
+        setSaleFeedback({
+          type: 'success',
+          message: lang === 'ar'
+            ? `تمت طباعة آخر فاتورة محفوظة (${lastSavedSale.invoiceNo})`
+            : `Printed last saved invoice (${lastSavedSale.invoiceNo})`
+        });
+      } else {
+        setSaleFeedback({
+          type: 'error',
+          message: lang === 'ar' ? "برجاء إضافة صنف واحد على الأقل قبل الحفظ والطباعة" : "Please add at least one item before saving and printing"
+        });
+      }
+      return;
+    }
+    setSavingInvoice(true);
+    try {
+      const savedInvoiceNo = await handleSaveSales();
+      if (savedInvoiceNo) {
+        handlePrint(undefined, savedInvoiceNo);
+        clearSale();
+      }
+    } finally {
+      setSavingInvoice(false);
+    }
+  };
+
+  // Direct Quick Save (no confirmation modal, no print)
+  const handleDirectQuickSave = async () => {
+    if (savingInvoice) return;
+    if (selectedItems.length === 0) {
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "برجاء إضافة صنف واحد على الأقل قبل الحفظ السريع" : "Please add at least one item before quick saving"
+      });
+      return;
+    }
+    setSavingInvoice(true);
+    try {
+      const savedInvoiceNo = await handleSaveSales();
+      if (savedInvoiceNo) {
+        clearSale();
+      }
+    } finally {
+      setSavingInvoice(false);
+    }
+  };
+
+  // Direct Printer button (prints current cart or reprints last saved invoice)
+  const handleQuickPrint = () => {
+    if (selectedItems.length > 0) {
+      handlePrint();
+    } else if (lastSavedSale) {
+      handleThermalPrint(lastSavedSale);
+      setSaleFeedback({
+        type: 'success',
+        message: lang === 'ar'
+          ? `تمت طباعة آخر فاتورة (${lastSavedSale.invoiceNo})`
+          : `Printed last invoice (${lastSavedSale.invoiceNo})`
+      });
+    } else {
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "السلة فارغة — أضف أصنافاً للطباعة" : "Cart is empty — add items to print"
+      });
+    }
+  };
+
+  const directSaveAndPrintRef = useRef(handleDirectSaveAndPrint);
+  const directQuickSaveRef = useRef(handleDirectQuickSave);
+  directSaveAndPrintRef.current = handleDirectSaveAndPrint;
+  directQuickSaveRef.current = handleDirectQuickSave;
+
+  // Keyboard shortcuts for Sales POS:
+  // - F10 or Ctrl+P: Save & Print directly (without confirmation) / Print last invoice
+  // - Ctrl+S or Alt+Enter: Quick Save directly (without confirmation)
+  useEffect(() => {
+    const onSalesKeyDown = (e: KeyboardEvent) => {
+      if (previewInvoice || saleToDelete || showConfirmSaveModal) return;
+      const key = e.key.toLowerCase();
+
+      if (!showForm) {
+        if (e.key === 'F10') {
+          e.preventDefault();
+          e.stopPropagation();
+          clearSale();
+          setShowForm(true);
+        }
+        return;
+      }
+
+      if (e.key === 'F10' || ((e.ctrlKey || e.metaKey) && key === 'p')) {
+        e.preventDefault();
+        e.stopPropagation();
+        directSaveAndPrintRef.current();
+        return;
+      }
+
+      if (((e.ctrlKey || e.metaKey) && key === 's') || (e.altKey && e.key === 'Enter')) {
+        e.preventDefault();
+        e.stopPropagation();
+        directQuickSaveRef.current();
+      }
+    };
+
+    window.addEventListener('keydown', onSalesKeyDown, true);
+    return () => window.removeEventListener('keydown', onSalesKeyDown, true);
+  }, [showForm, previewInvoice, saleToDelete, showConfirmSaveModal]);
+
   const handleBarcodeSearch = (code: string) => {
     const prod = products.find(p => p.code === code || p.serialNo === code || p.barcode === code);
     if (prod) {
       handleAddItem(prod.id);
       setBarcodeInput("");
-      alert(lang === 'ar' ? `تمت إضافة: ${prod.name}` : `Added: ${prod.name}`);
+      setSaleFeedback({
+        type: 'success',
+        message: lang === 'ar' ? `تمت إضافة: ${prod.name}` : `Added: ${prod.name}`
+      });
     } else {
-        alert(lang === 'ar' ? 'لم يتم العثور على صنف بهذا الباركود' : 'No product found with this barcode');
+      setSaleFeedback({
+        type: 'error',
+        message: lang === 'ar' ? 'لم يتم العثور على صنف بهذا الباركود' : 'No product found with this barcode'
+      });
     }
   };
 
@@ -4307,7 +5134,7 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
       </head>
       <body>
         <div class="center">
-          ${showLogo && (logo || settings?.logoPath) ? `<img src="${logo || settings.logoPath}?t=${logoTimestamp || Date.now()}" class="logo" />` : ''}
+          ${showLogo && (logo || settings?.logoPath) ? `<img src="${getLogoSrc(logo || settings.logoPath, logoTimestamp || Date.now())}" class="logo" />` : ''}
           <div class="header-name">${companyName || settings?.companyName || (lang === 'ar' ? 'فاتورة مبيعات' : 'Sales Invoice')}</div>
           <div class="bold">${lang === 'ar' ? 'فاتورة مبيعات' : 'Sales Receipt'}</div>
         </div>
@@ -4395,34 +5222,89 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
-  // Applied Filtering and Sorting
+  const applySalesDatePreset = (preset: 'today' | '7d' | '30d' | 'all') => {
+    if (preset === 'all') {
+      setStartDate("");
+      setEndDate("");
+      return;
+    }
+    const now = new Date();
+    const toStr = now.toISOString().split('T')[0];
+    const from = new Date(now);
+    if (preset === '7d') from.setDate(from.getDate() - 6);
+    else if (preset === '30d') from.setDate(from.getDate() - 29);
+    setStartDate(from.toISOString().split('T')[0]);
+    setEndDate(toStr);
+  };
+
+  const getPaymentMethodArabic = (method?: string) => {
+    switch (method) {
+      case 'cash': return lang === 'ar' ? 'نقدي' : 'Cash';
+      case 'card': return lang === 'ar' ? 'بطاقة / فيزا' : 'Card';
+      case 'bank': return lang === 'ar' ? 'تحويل بنكي' : 'Bank';
+      case 'vodafone': return lang === 'ar' ? 'فودافون كاش' : 'Vodafone Cash';
+      case 'instapay': return lang === 'ar' ? 'انستا باي' : 'InstaPay';
+      case 'mixed': return lang === 'ar' ? 'دفع مختلط' : 'Mixed';
+      default: return method || (lang === 'ar' ? 'نقدي' : 'Cash');
+    }
+  };
+
+  const matchSaleQuery = (sale: any, qRaw: string) => {
+    const q = qRaw.trim().toLowerCase();
+    if (!q) return true;
+    const itemMatch = Array.isArray(sale.items) && sale.items.some((it: any) =>
+      String(it.name || '').toLowerCase().includes(q)
+    );
+    return (
+      String(sale.invoiceNo || '').toLowerCase().includes(q) ||
+      String(sale.customerName || '').toLowerCase().includes(q) ||
+      String(sale.customerPhone || '').toLowerCase().includes(q) ||
+      String(sale.createdBy || '').toLowerCase().includes(q) ||
+      String(sale.note || '').toLowerCase().includes(q) ||
+      String(sale.paymentMethod || '').toLowerCase().includes(q) ||
+      getPaymentMethodArabic(sale.paymentMethod).toLowerCase().includes(q) ||
+      String(sale.total ?? sale.amount ?? '').includes(q) ||
+      itemMatch
+    );
+  };
+
+  // Applied Filtering and Sorting (Upgraded Multi-Field Invoice Search)
   const filteredSales = useMemo(() => {
+    const minVal = minAmountFilter !== "" ? parseFloat(minAmountFilter) : null;
+    const maxVal = maxAmountFilter !== "" ? parseFloat(maxAmountFilter) : null;
+
     return sales.filter(sale => {
       const saleDate = sale.createdAt?.toDate ? sale.createdAt.toDate() : null;
-      const matchesCustomer = sale.customerName.toLowerCase().includes(searchCustomer.toLowerCase());
-      
+      const matchesQuery = matchSaleQuery(sale, searchCustomer);
+      const matchesPayment =
+        paymentMethodFilter === "all" ||
+        (sale.paymentMethod || 'cash') === paymentMethodFilter;
+
+      const saleTotal = Number(sale.total ?? sale.amount ?? 0);
+      const matchesMin = minVal === null || Number.isNaN(minVal) || saleTotal >= minVal;
+      const matchesMax = maxVal === null || Number.isNaN(maxVal) || saleTotal <= maxVal;
+
       let matchesDate = true;
       if (saleDate) {
         if (startDate) {
           const start = new Date(startDate);
-          start.setHours(0,0,0,0);
+          start.setHours(0, 0, 0, 0);
           if (saleDate < start) matchesDate = false;
         }
         if (endDate) {
           const end = new Date(endDate);
-          end.setHours(23,59,59,999);
+          end.setHours(23, 59, 59, 999);
           if (saleDate > end) matchesDate = false;
         }
       } else if (startDate || endDate) {
         matchesDate = false;
       }
-      
-      return matchesCustomer && matchesDate;
+
+      return matchesQuery && matchesDate && matchesPayment && matchesMin && matchesMax;
     }).sort((a, b) => {
       let valA = a[sortField];
       let valB = b[sortField];
 
-      // Handle nested dates
       if (sortField === 'createdAt') {
         valA = a.createdAt?.toDate?.()?.getTime() || 0;
         valB = b.createdAt?.toDate?.()?.getTime() || 0;
@@ -4432,7 +5314,7 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
       if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [sales, searchCustomer, startDate, endDate, sortField, sortOrder]);
+  }, [sales, searchCustomer, startDate, endDate, paymentMethodFilter, minAmountFilter, maxAmountFilter, sortField, sortOrder]);
 
   const filteredProducts = useMemo(() => {
     return products.filter(p => 
@@ -4452,22 +5334,52 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
 
   return (
     <Card className="p-4 border-2 border-slate-100">
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <h3 className="font-bold text-lg flex items-center gap-2 text-green-700">
           <DollarSign size={20}/> {t.sales}
         </h3>
-        <button 
-          onClick={() => {
-            if (showForm) resetForm();
-            else setShowForm(true);
-          }}
-          className="bg-green-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex items-center gap-2 hover:bg-green-700 transition-all shadow-md active:scale-95"
-        >
-          {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (
-            <><PlusCircle size={16}/> {t.newInvoice}</>
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenHeldSales && (
+            <button
+              type="button"
+              onClick={onOpenHeldSales}
+              className="bg-amber-50 text-amber-800 border border-amber-200 px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 hover:bg-amber-100 transition-all shadow-sm active:scale-95"
+            >
+              <Clock size={15} className="text-amber-600" />
+              {lang === 'ar' ? 'حجوزات الفواتير' : 'Held Invoices'}
+              <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-mono">
+                {heldSalesCount}
+              </span>
+            </button>
           )}
-        </button>
+          <button 
+            onClick={() => {
+              if (showForm) resetForm();
+              else {
+                clearSale();
+                setShowForm(true);
+              }
+            }}
+            className="bg-green-600 text-white px-5 py-2.5 rounded-xl text-sm font-black flex items-center gap-2 hover:bg-green-700 transition-all shadow-md active:scale-95"
+          >
+            {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (
+              <><PlusCircle size={16}/> {lang === 'ar' ? 'فاتورة جديدة (الشاشة الكاملة)' : 'New Full-Screen Sale'}</>
+            )}
+          </button>
+        </div>
       </div>
+
+      {saleFeedback && !showForm && (
+        <div className={`mb-4 p-3.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 ${saleFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+          <div className="flex items-center gap-2">
+            {saleFeedback.type === 'success' ? <CheckCircle2 size={16}/> : <AlertTriangle size={16}/>}
+            <span>{saleFeedback.message}</span>
+          </div>
+          <button type="button" onClick={() => setSaleFeedback(null)} className="opacity-60 hover:opacity-100">
+            <X size={14}/>
+          </button>
+        </div>
+      )}
 
       {!showForm && (
         <div className="flex gap-2 mb-6 p-1.5 bg-slate-100/50 rounded-2xl border border-slate-100">
@@ -4478,6 +5390,19 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
             <DollarSign size={16}/>
             {lang === 'ar' ? 'سجل المبيعات' : 'Sales History'}
           </button>
+          {onOpenHeldSales && (
+            <button
+              type="button"
+              onClick={onOpenHeldSales}
+              className="flex-1 py-3 px-4 rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 text-amber-700 hover:bg-amber-50"
+            >
+              <Clock size={16} />
+              {lang === 'ar' ? 'حجوزات الفواتير' : 'Held Invoices'}
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">
+                {heldSalesCount}
+              </span>
+            </button>
+          )}
           <button 
             onClick={() => setSalesTab('returns')}
             className={`flex-1 py-3 px-4 rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${salesTab === 'returns' ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-400 hover:bg-slate-100'}`}
@@ -4489,592 +5414,1164 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
       )}
 
       {showForm && (
-        <Card className="fixed inset-0 z-50 rounded-none border-none bg-slate-100 overflow-hidden flex flex-col pt-12 md:pt-0">
-          <div className="bg-white border-b px-4 py-3 flex justify-between items-center shadow-sm">
-            <h3 className="font-black text-slate-800 flex items-center gap-2">
-              <ShoppingCart className="text-green-600"/> 
-              {editingId ? (lang === 'ar' ? 'تعديل فاتورة' : 'Edit Sale') : (lang === 'ar' ? 'فاتورة مبيعات جديدة' : 'New POS Sale')}
+        <Card className="fixed inset-0 z-[80] w-full h-[100dvh] rounded-none border-none bg-slate-100 overflow-hidden flex flex-col pt-0">
+          <div className="bg-white border-b px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap justify-between items-center gap-2 shadow-sm shrink-0">
+            <h3 className="font-black text-slate-800 flex items-center gap-2 text-sm sm:text-base min-w-0">
+              <ShoppingCart className="text-green-600 shrink-0" size={20}/> 
+              <span className="truncate">
+                {editingId ? (lang === 'ar' ? 'تعديل فاتورة مبيعات' : 'Edit Sales Invoice') : (lang === 'ar' ? 'شاشة المبيعات الكاملة (نقطة البيع)' : 'Full-Screen POS Sales')}
+              </span>
+              {editingId && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black shrink-0">
+                  {lang === 'ar' ? 'وضع التعديل' : 'Editing'}
+                </span>
+              )}
             </h3>
-            <button onClick={resetForm} className="p-2 hover:bg-slate-100 rounded-full transition-all text-slate-400">
-              <X size={24}/>
-            </button>
-          </div>
-
-          <div className="flex-1 flex overflow-hidden">
-            {/* LEFT SIDEBAR: CATEGORIES */}
-            <div className="w-20 md:w-24 bg-gray-50 border-r flex flex-col overflow-y-auto scrollbar-hide py-2 space-y-1.5 p-1.5 shrink-0">
-              <button 
-                onClick={() => setSelectedCategory("all")}
-                className={`p-2 rounded-lg text-center transition-all ${selectedCategory === 'all' ? 'bg-green-600 text-white shadow-md scale-105' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100 shadow-sm'}`}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={handleDirectSaveAndPrint}
+                disabled={savingInvoice}
+                title={lang === 'ar' ? 'حفظ وطباعة مباشرة بدون تأكيد (F10 أو Ctrl+P)' : 'Save & Print immediately (F10 / Ctrl+P)'}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition-all active:scale-95 disabled:opacity-50"
               >
-                <div className="text-[9px] font-black uppercase tracking-wider">{lang === 'ar' ? 'الكل' : 'All'}</div>
+                <Printer size={14} />
+                <span>{lang === 'ar' ? 'طابعة / حفظ وطباعة' : 'Save & Print'}</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono">F10</kbd>
               </button>
-              {categories.map(cat => (
-                <button 
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.name)}
-                  className={`p-2 rounded-lg text-center transition-all ${selectedCategory === cat.name ? 'bg-green-600 text-white shadow-md scale-105' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100 shadow-sm'}`}
+              <button
+                type="button"
+                onClick={handleDirectQuickSave}
+                disabled={savingInvoice}
+                title={lang === 'ar' ? 'حفظ سريع بدون تأكيد (Ctrl+S)' : 'Quick Save without confirmation (Ctrl+S)'}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-black shadow-sm transition-all active:scale-95 disabled:opacity-50"
+              >
+                <Zap size={14} />
+                <span>{lang === 'ar' ? 'حفظ سريع' : 'Quick Save'}</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono">Ctrl+S</kbd>
+              </button>
+              {onOpenHeldSales && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForm(false);
+                    onOpenHeldSales();
+                  }}
+                  className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black flex items-center gap-1.5 transition-all"
                 >
-                  <div className="text-[9px] font-black uppercase tracking-wider truncate">{cat.name}</div>
+                  <Clock size={14} />
+                  <span>{lang === 'ar' ? 'الحجوزات' : 'Held'} ({heldSalesCount})</span>
                 </button>
-              ))}
+              )}
+              <button
+                type="button"
+                onClick={resetForm}
+                className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1.5 transition-all"
+              >
+                <FileText size={14} />
+                <span>{lang === 'ar' ? 'سجل الفواتير' : 'Invoices'}</span>
+              </button>
+              <button onClick={resetForm} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'} className="min-w-[38px] min-h-[38px] p-2 hover:bg-slate-100 rounded-full transition-all text-slate-400 flex items-center justify-center">
+                <X size={22}/>
+              </button>
             </div>
+          </div>
+          {saleFeedback && (
+            <div className={`px-4 py-2 text-xs font-bold flex items-center justify-between shrink-0 ${saleFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-700 border-b border-emerald-200' : 'bg-rose-50 text-rose-700 border-b border-rose-200'}`}>
+              <span>{saleFeedback.message}</span>
+              <button type="button" onClick={() => setSaleFeedback(null)}><X size={14}/></button>
+            </div>
+          )}
 
-            {/* MIDDLE: PRODUCT GRID */}
-            <div className="w-2/3 overflow-y-auto p-1 md:p-2 flex flex-col gap-2 bg-slate-50 pb-24 md:pb-4 border-r">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
-                  <input 
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-green-500 transition-all outline-none shadow-sm"
-                    placeholder={lang === 'ar' ? "البحث بالسعر أو الاسم..." : "Search..."}
-                  />
+          <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden relative">
+            {/* SIDEBAR 1: CATEGORIES (Horizontal strip on mobile, Vertical sidebar on tablet/desktop) */}
+            <aside className="w-full md:w-32 lg:w-36 bg-white border-b md:border-b-0 md:border-r md:rtl:border-r-0 md:rtl:border-l border-slate-200 flex flex-col md:min-h-0 shrink-0 shadow-sm">
+              <div className="hidden md:flex px-2 py-2 border-b border-slate-200 bg-slate-50 items-center justify-between shrink-0">
+                <span className="text-xs font-black text-slate-700 flex items-center gap-1">
+                  <Tag size={13} className="text-green-600" />
+                  {lang === 'ar' ? 'الأقسام' : 'Categories'}
+                </span>
+                <span className="px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-black font-mono">
+                  {categories.length + 1}
+                </span>
+              </div>
+              <div className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-x-hidden md:overflow-y-scroll pos-scrollbar p-1.5 md:flex-1 md:min-h-0">
+                <button 
+                  type="button"
+                  onClick={() => setSelectedCategory("all")}
+                  className={`shrink-0 md:w-full min-h-[36px] px-2.5 py-1.5 md:p-2 rounded-xl text-start transition-all flex items-center justify-between gap-1.5 whitespace-nowrap md:whitespace-normal ${selectedCategory === 'all' ? 'bg-green-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-green-50 hover:border-green-200'}`}
+                >
+                  <span className="text-xs font-black truncate">{lang === 'ar' ? 'كل الأقسام' : 'All'}</span>
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md shrink-0 ${selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-white text-slate-500'}`}>
+                    {products.length}
+                  </span>
+                </button>
+                {categories.map(cat => {
+                  const catCount = products.filter(p => p.categoryName === cat.name || p.category === cat.name).length;
+                  return (
+                    <button 
+                      type="button"
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.name)}
+                      className={`shrink-0 md:w-full min-h-[36px] px-2.5 py-1.5 md:p-2 rounded-xl text-start transition-all flex items-center justify-between gap-1.5 whitespace-nowrap md:whitespace-normal ${selectedCategory === cat.name ? 'bg-green-600 text-white shadow-md' : 'bg-white text-slate-700 border border-slate-200 hover:bg-green-50 hover:border-green-200 shadow-sm'}`}
+                    >
+                      <span className="text-xs font-black truncate">{cat.name}</span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md shrink-0 ${selectedCategory === cat.name ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                        {catCount}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            {/* SIDEBAR 2: PRODUCTS / ITEMS */}
+            <section className="flex-1 md:flex-none md:w-[44%] lg:w-[43%] xl:w-[41%] min-w-0 min-h-0 flex flex-col bg-slate-50 border-b md:border-b-0 md:border-r md:rtl:border-r-0 md:rtl:border-l border-slate-200">
+              <div className="p-2 md:p-2.5 bg-white border-b border-slate-200 shrink-0 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-black text-slate-800 flex items-center gap-1.5 min-w-0">
+                    <Package size={16} className="text-green-600 shrink-0" />
+                    <span className="truncate">{lang === 'ar' ? 'الأصناف والمنتجات' : 'Products & Items'}</span>
+                    {selectedCategory !== 'all' && (
+                      <span className="px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-[11px] font-black border border-green-200 shrink-0">
+                        {selectedCategory}
+                      </span>
+                    )}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-black font-mono shrink-0">
+                    {filteredProducts.length} {lang === 'ar' ? 'صنف' : 'items'}
+                  </span>
                 </div>
-                <div className="relative hidden md:block">
-                  <Package className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
-                  <input 
-                    value={barcodeInput}
-                    onChange={(e) => setBarcodeInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleBarcodeSearch(barcodeInput)}
-                    className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-green-500 outline-none shadow-sm"
-                    placeholder={lang === 'ar' ? "باركود..." : "Barcode scan..."}
-                  />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={15}/>
+                    <input 
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      className="w-full pl-8 pr-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:border-green-500 transition-all outline-none"
+                      placeholder={lang === 'ar' ? "البحث بالاسم أو السعر..." : "Search products..."}
+                    />
+                  </div>
+                  <div className="relative hidden md:block">
+                    <BarcodeIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={15}/>
+                    <input 
+                      value={barcodeInput}
+                      onChange={(e) => setBarcodeInput(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleBarcodeSearch(barcodeInput)}
+                      className="w-full pl-8 pr-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:border-green-500 outline-none"
+                      placeholder={lang === 'ar' ? "مسح الباركود + Enter..." : "Scan barcode + Enter..."}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-                <table className="w-full text-right text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
-                    <tr>
-                      <th className="p-3">{lang === 'ar' ? 'المنتج' : 'Product'}</th>
-                      <th className="p-3">{lang === 'ar' ? 'السعر' : 'Price'}</th>
-                      <th className="p-3">{lang === 'ar' ? 'المخزون' : 'Stock'}</th>
-                      <th className="p-3"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-50">
-                    {filteredProducts.map(p => {
-                      const isOfferActive = p.offerPrice && p.offerPrice > 0 && p.offerExpiry && (new Date(p.offerExpiry).setHours(23,59,59,999) >= new Date().getTime());
-                      
-                      return (
-                      <tr key={p.id} className="hover:bg-green-50/30 transition-colors">
-                        <td className="p-3 font-bold text-slate-800">
-                          {p.name}
-                          {isOfferActive && (
-                            <span className="block text-[8px] text-amber-600 font-bold uppercase tracking-tight bg-amber-50 px-1 py-0.5 rounded w-fit mt-1">
-                              {t.offerActive}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 font-black">
-                          {isOfferActive ? (
-                            <div className="flex flex-col">
-                              <span className="text-green-600 font-mono font-bold">{p.offerPrice} {curr}</span>
-                              <span className="text-[10px] text-slate-300 line-through font-mono">{p.sellingPrice} {curr}</span>
-                            </div>
-                          ) : (
-                            <span className="text-green-600 font-mono font-bold">{p.sellingPrice} {curr}</span>
-                          )}
-                        </td>
-                        <td className="p-3 text-slate-400 font-mono">{p.quantity || 0}</td>
-                        <td className="p-3 text-left">
-                          <button 
-                            onClick={() => handleAddItem(p.id)}
-                            className="bg-green-600 text-white px-4 py-1.5 rounded-lg font-black text-[10px] hover:bg-green-700 transition-all active:scale-95 shadow-sm"
-                          >
-                            {lang === 'ar' ? 'إضافة' : 'Add'}
-                          </button>
-                        </td>
+              <div className="flex-1 min-h-0 overflow-y-scroll pos-scrollbar p-1.5 md:p-2 pb-24 md:pb-3">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+                  <table className="w-full text-start text-xs sm:text-sm">
+                    <thead className="bg-slate-100 text-slate-700 font-black uppercase text-[11px] sticky top-0 z-10 border-b border-slate-200">
+                      <tr>
+                        <th className="p-2">{lang === 'ar' ? 'الصنف' : 'Product'}</th>
+                        <th className="p-2">{lang === 'ar' ? 'السعر' : 'Price'}</th>
+                        <th className="p-2 text-center">{lang === 'ar' ? 'المخزون' : 'Stock'}</th>
+                        <th className="p-2 text-end">{lang === 'ar' ? 'إضافة' : 'Add'}</th>
                       </tr>
-                    )})}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredProducts.map(p => {
+                        const isOfferActive = p.offerPrice && p.offerPrice > 0 && p.offerExpiry && (new Date(p.offerExpiry).setHours(23,59,59,999) >= new Date().getTime());
+                        const inCartItem = selectedItems.find(i => i.productId === p.id);
+                        return (
+                        <tr key={p.id} className={`hover:bg-green-50/40 transition-colors ${inCartItem ? 'bg-emerald-50/30' : ''}`}>
+                          <td className="p-2 font-black text-slate-800 text-xs sm:text-sm leading-snug">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span>{p.name}</span>
+                              {inCartItem && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-green-600 text-white text-[11px] font-black font-mono">
+                                  ×{inCartItem.quantity}
+                                </span>
+                              )}
+                            </div>
+                            {isOfferActive && (
+                              <span className="block text-[10px] text-amber-600 font-bold uppercase tracking-tight bg-amber-50 px-1.5 py-0.5 rounded w-fit mt-0.5">
+                                {t.offerActive}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-2 font-black text-xs sm:text-sm whitespace-nowrap">
+                            {isOfferActive ? (
+                              <div className="flex flex-col">
+                                <span className="text-green-600 font-mono font-black">{p.offerPrice} {curr}</span>
+                                <span className="text-[11px] text-slate-300 line-through font-mono">{p.sellingPrice} {curr}</span>
+                              </div>
+                            ) : (
+                              <span className="text-green-600 font-mono font-black">{p.sellingPrice} {curr}</span>
+                            )}
+                          </td>
+                          <td className="p-2 text-center text-slate-600 font-mono font-black text-xs sm:text-sm">{p.quantity || 0}</td>
+                          <td className="p-2 text-end">
+                            <button 
+                              type="button"
+                              onClick={() => handleAddItem(p.id)}
+                              className="min-h-[34px] bg-green-600 text-white px-2.5 sm:px-3 py-1.5 rounded-lg font-black text-xs hover:bg-green-700 transition-all active:scale-95 shadow-sm whitespace-nowrap"
+                            >
+                              {lang === 'ar' ? '+ إضافة' : '+ Add'}
+                            </button>
+                          </td>
+                        </tr>
+                      )})}
+                      {filteredProducts.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="p-10 text-center text-slate-400 font-bold text-sm">
+                            {lang === 'ar' ? 'لا توجد أصناف مطابقة للبحث' : 'No matching products found'}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            </section>
 
-            {/* RIGHT SIDEBAR: CART & TOTALS */}
-            <div className={`
-                flex-1 bg-white border-l shadow-2xl flex flex-col 
-                md:relative fixed inset-0 z-50 md:z-auto transition-transform duration-300 transform
+            {/* MOBILE FLOATING CART TRIGGER */}
+            {!showCartMobile && (
+              <button
+                type="button"
+                onClick={() => setShowCartMobile(true)}
+                className="md:hidden fixed bottom-3 inset-x-3 mb-safe z-[85] bg-green-600 text-white py-3.5 px-5 rounded-2xl font-black text-sm shadow-2xl flex items-center justify-between active:scale-95"
+              >
+                <span className="flex items-center gap-2">
+                  <ShoppingCart size={18} />
+                  {lang === 'ar' ? `عرض السلة (${selectedItems.length})` : `View Cart (${selectedItems.length})`}
+                </span>
+                <span className="font-mono">{totalAmount.toLocaleString()} {curr}</span>
+              </button>
+            )}
+
+            {/* SIDEBAR 3: COMPACT SALES CART WITH ITEMS PROMINENTLY VISIBLE */}
+            <aside className={`
+                w-full md:flex-1 min-w-0 h-full min-h-0 bg-white border-l border-slate-200 shadow-2xl flex flex-col 
+                md:relative fixed inset-0 z-[90] md:z-auto transition-transform duration-300 transform
                 ${showCartMobile ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}
             `}>
-              <div className="p-3 border-b flex justify-between items-center bg-slate-50/50 shrink-0">
-                 <h3 className="font-black text-slate-800 flex items-center gap-2 text-sm uppercase tracking-tight">
-                    <ShoppingCart className="text-green-600" size={16}/> 
-                    {lang === 'ar' ? 'سلة المشتريات' : 'POS Checkout'}
+              {/* Compact Cart Header */}
+              <div className="px-3 py-1.5 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
+                 <h3 className="font-black text-slate-800 flex items-center gap-1.5 text-base sm:text-lg tracking-tight">
+                    <ShoppingCart className="text-green-600 shrink-0" size={18}/> 
+                    <span>{lang === 'ar' ? 'سلة المبيعات' : 'Sales Cart'}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-green-600 text-white text-xs font-black font-mono">
+                      {selectedItems.length}
+                    </span>
                  </h3>
-                 <button onClick={() => setShowCartMobile(false)} className="md:hidden p-1.5 hover:bg-slate-200 rounded-full transition-all text-slate-500">
-                    <X size={20}/>
-                 </button>
+                 <div className="flex items-center gap-1.5">
+                   {selectedItems.length > 0 && (
+                     <button
+                       type="button"
+                       onClick={clearSale}
+                       className="min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-black transition-all"
+                     >
+                       {lang === 'ar' ? 'تفريغ' : 'Clear'}
+                     </button>
+                   )}
+                   <button onClick={() => setShowCartMobile(false)} aria-label={lang === 'ar' ? 'إغلاق السلة' : 'Close Cart'} className="md:hidden min-w-[36px] min-h-[36px] p-1.5 hover:bg-slate-200 rounded-full transition-all text-slate-500 flex items-center justify-center">
+                      <X size={20}/>
+                   </button>
+                 </div>
               </div>
 
-              <div className="p-3 border-b flex gap-2 overflow-visible">
-                <div className="flex-1 space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'المخزن' : 'Warehouse'}</label>
-                  <select
-                     value={selectedWarehouseId}
-                     onChange={(e) => setSelectedWarehouseId(e.target.value)}
-                     className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-green-500 transition-all font-bold"
-                  >
-                     <option value="">{lang === 'ar' ? 'اختر مخزن' : 'Select'}</option>
-                     {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </select>
-                </div>
-                <div className="flex-1 space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الخزنة' : 'Safe'}</label>
-                  <select
-                     value={selectedSafeId}
-                     onChange={(e) => setSelectedSafeId(e.target.value)}
-                     className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-green-500 transition-all font-bold"
-                  >
-                     <option value="">{lang === 'ar' ? 'اختر خزنة' : 'Select'}</option>
-                     {safes.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-3 border-b space-y-1 overflow-visible">
-                <div className="relative">
-                  <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
-                  <input 
-                    list="pos-customers"
-                    value={customer}
-                    onChange={(e) => setCustomer(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-green-500 transition-all font-bold"
-                    placeholder={lang === 'ar' ? "عميل نقدي" : "Search/Add Customer"}
-                  />
-                  <datalist id="pos-customers">
-                    {customers.map(c => <option key={c.id} value={c.name} />)}
-                  </datalist>
-                </div>
-              </div>
-
-              {/* CART ITEMS: Polished UI */}
-              <div className="flex-1 overflow-y-auto p-2 space-y-2 bg-slate-50/30">
-                {selectedItems.map(item => (
-                  <div key={item.productId} className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex flex-col gap-2 group hover:border-green-200 transition-all">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-black text-slate-800 text-[12px] leading-tight truncate">{item.name}</p>
-                        <p className="text-[10px] text-slate-400 font-bold mt-0.5">
-                          <span className="font-mono">{(item.price * item.quantity).toLocaleString()}</span> {curr} 
-                          <span className="mx-1 opacity-30">|</span> 
-                          <span className="font-mono">{item.price.toLocaleString()}</span> × <span className="font-mono">{item.quantity}</span>
-                        </p>
-                      </div>
-                      <button onClick={() => handleRemoveItem(item.productId)} className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all ml-2">
-                        <Trash2 size={16}/>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between bg-slate-50 p-1 rounded-xl">
-                      <div className="flex items-center gap-1">
-                        <button 
-                          onClick={() => setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price: Math.max(0, i.price - 1) } : i))}
-                          className="w-6 h-6 flex items-center justify-center bg-white border border-slate-100 rounded-lg text-slate-400 hover:text-green-600 transition-all shadow-sm"
-                        >
-                          <Minus size={10}/>
-                        </button>
-                        <input 
-                          type="number" 
-                          value={item.price}
-                          step="0.01"
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0;
-                            setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price: val } : i));
-                          }}
-                          className="w-14 bg-transparent text-[11px] font-black text-green-700 text-center outline-none"
-                        />
-                        <button 
-                          onClick={() => setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price: i.price + 1 } : i))}
-                          className="w-6 h-6 flex items-center justify-center bg-white border border-slate-100 rounded-lg text-slate-400 hover:text-green-600 transition-all shadow-sm"
-                        >
-                          <Plus size={10}/>
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1 bg-white border border-slate-100 rounded-lg shadow-sm">
-                        <button 
-                          onClick={() => setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: Math.max(1, i.quantity - 1) } : i))}
-                          className="w-7 h-7 flex items-center justify-center hover:bg-slate-50 text-slate-400"
-                        >
-                          <Minus size={14}/>
-                        </button>
-                        <input
-                          type="number"
-                          value={item.quantity}
-                          min="1"
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value) || 1;
-                            setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: Math.max(1, val) } : i));
-                          }}
-                          className="w-8 text-center text-xs font-black bg-transparent outline-none"
-                        />
-                        <button 
-                          onClick={() => {
-                            const prod = products.find(p => p.id === item.productId);
-                            if (item.quantity + 1 > (prod?.quantity || 0)) return;
-                            setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: i.quantity + 1 } : i));
-                          }}
-                          className="w-7 h-7 flex items-center justify-center hover:bg-slate-50 text-slate-400"
-                        >
-                          <Plus size={14}/>
-                        </button>
-                      </div>
-                    </div>
+              {/* Scrollable Cart Sidebar Body: CART ITEMS FIRST so added items are immediately visible */}
+              <div className="flex-1 min-h-0 overflow-y-scroll pos-scrollbar flex flex-col">
+                {/* CART ITEMS */}
+                <div className="p-2 space-y-1.5 bg-slate-50/60 border-b border-slate-200">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-xs font-black text-slate-700">
+                      {lang === 'ar' ? 'الأصناف في السلة' : 'Cart Items'} ({selectedItems.length})
+                    </span>
+                    <span className="text-xs font-black text-slate-500 font-mono">
+                      {selectedItems.reduce((sum, i) => sum + Number(i.quantity || 0), 0)} {lang === 'ar' ? 'قطعة' : 'pcs'}
+                    </span>
                   </div>
-                ))}
-                {selectedItems.length === 0 && (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-300 py-20">
-                    <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-                      <ShoppingCart size={32} className="opacity-30"/>
-                    </div>
-                    <p className="text-xs font-black uppercase tracking-widest text-slate-400">{lang === 'ar' ? 'السلة فارغة' : 'Waiting for Items'}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* CHECKOUT SUMMARY */}
-              <div className="p-4 bg-white border-t space-y-4 shadow-[0_-4px_10px_rgba(0,0,0,0.02)]">
-                <div className="flex justify-between items-center text-xs font-bold text-slate-500">
-                  <span>{lang === 'ar' ? 'المجموع' : 'Subtotal'}</span>
-                  <span>{calculateSubtotal().toLocaleString()} {curr}</span>
-                </div>
-                
-                <div className="grid grid-cols-3 gap-3">
-                   <div className="space-y-1">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'خصم' : 'Disc'}</label>
-                      <input 
-                        type="number"
-                        value={discount}
-                        onChange={(e) => setDiscount(e.target.value)}
-                        className="w-full p-2 bg-rose-50/50 border border-rose-100 rounded-xl text-xs font-bold outline-none text-rose-500 focus:ring-2 focus:ring-rose-200 transition-all text-center"
-                      />
-                   </div>
-                   <div className="space-y-1 text-center">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'ضريبة' : 'Tax'}</label>
-                      <input 
-                        type="number"
-                        value={taxRate}
-                        onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)}
-                        className="w-full p-2 bg-blue-50/50 border border-blue-100 rounded-xl text-xs font-bold outline-none text-blue-500 focus:ring-2 focus:ring-blue-200 transition-all text-center"
-                      />
-                   </div>
-                   <div className="space-y-1 font-black text-right">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الإجمالي' : 'Total'}</label>
-                      <div className="text-xl text-slate-900 leading-none font-mono tracking-tight">{totalAmount.toLocaleString()} {curr}</div>
-                   </div>
-                </div>
-
-                {/* Split Payments List */}
-                {payments.length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-slate-50">
-                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'المدفوعات' : 'Payments Added'}</div>
-                    <div className="space-y-1">
-                      {payments.map((p, idx) => (
-                        <div key={idx} className="flex justify-between items-center bg-green-50/50 p-2 rounded-xl text-[11px] border border-green-100/50">
-                          <div className="flex items-center gap-2">
-                            <CheckCircle2 size={12} className="text-green-500"/>
-                            <span className="font-bold">
-                              {p.method === 'cash' ? (lang === 'ar' ? 'نقدي' : 'Cash') : 
-                               p.method === 'card' ? (lang === 'ar' ? 'فيزا' : 'Visa') : 
-                               p.method === 'bank' ? (lang === 'ar' ? 'تحويل' : 'Bank') : 
-                               p.method === 'vodafone' ? (lang === 'ar' ? 'فودافون' : 'Vodafone') : 'Insta'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-green-600">{p.amount.toLocaleString()} {curr}</span>
-                            <button onClick={() => removePayment(idx)} className="text-rose-400 hover:text-rose-600">
-                              <XCircle size={14}/>
-                            </button>
-                          </div>
+                  {selectedItems.map(item => (
+                    <div key={item.productId} className="bg-white px-2.5 py-2 rounded-xl border border-slate-200/90 shadow-sm flex flex-col gap-1.5 hover:border-green-300 transition-all">
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-black text-slate-900 text-sm sm:text-base leading-tight truncate" title={item.name}>
+                            {item.name}
+                          </p>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="pt-2 border-t border-slate-100 flex justify-between items-center">
-                   <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{lang === 'ar' ? 'المتبقي' : 'Remaining'}</p>
-                      <p className={`text-lg font-black leading-none font-mono tracking-tight ${remainingAmount > 0 ? 'text-rose-600' : 'text-green-600'}`}>
-                        {remainingAmount.toLocaleString()} {curr}
-                      </p>
-                   </div>
-                   <div className="flex items-center gap-2">
-                     <button 
-                       onClick={() => setPaidAmount(remainingAmount > 0 ? remainingAmount.toString() : '0')}
-                       className="px-3 py-2.5 rounded-xl text-[11px] font-black uppercase transition-all bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100 shadow-sm active:scale-95 flex items-center gap-1.5"
-                     >
-                       <CheckCircle2 size={14}/>
-                       {lang === 'ar' ? 'باقي المبلغ' : 'Exact Rest'}
-                     </button>
-                     <button 
-                      onClick={() => setShowNumpad(!showNumpad)}
-                      className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase transition-all shadow-md active:scale-95 flex items-center gap-2 ${showNumpad ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-600 border border-indigo-100 hover:bg-indigo-50'}`}
-                     >
-                       {showNumpad ? <Delete size={16}/> : <Hash size={16}/>}
-                       {lang === 'ar' ? 'لوحة الدفع' : 'Payment Pad'}
-                     </button>
-                   </div>
-                </div>
-
-                <button 
-                  onClick={async () => {
-                    const res = await handleSaveSales();
-                    if (res) clearSale();
-                  }}
-                  className="w-full bg-green-600 text-white py-4 rounded-2xl font-black text-sm shadow-xl shadow-green-200 hover:bg-green-700 transition-all flex items-center justify-center gap-3 active:scale-95 group mt-4 mb-4"
-                >
-                  <CheckCircle2 size={24} className="group-hover:scale-110 transition-transform" />
-                  {lang === 'ar' ? 'إتمام وحفظ الفاتورة' : 'Complete & Save Invoice'}
-                </button>
-
-                {/* NUMPAD & SPLIT PAYMENT METHODS (Conditional) */}
-                {showNumpad && (
-                  <div className="space-y-3 bg-slate-50 p-3 rounded-2xl border border-slate-100 animate-in slide-in-from-bottom-5 duration-300">
-                    <div className="flex items-center gap-2">
-                       <div className="flex-1 bg-white p-3 rounded-xl border-2 border-green-500 flex justify-between items-center shadow-inner">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'إدخال مبلغ' : 'Amount'}</span>
-                          <span className="text-xl font-black text-green-700">{paidAmount || '0'}</span>
-                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-1">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, '.', 0].map(val => (
-                        <button
-                          key={val}
-                          onClick={() => {
-                            if (val === '.') { if (!paidAmount.includes('.')) setPaidAmount(p => p + '.'); }
-                            else { setPaidAmount(p => p + val); }
-                          }}
-                          className="bg-white p-3 rounded-xl font-black text-lg border border-slate-200 hover:bg-slate-100 transition-all active:scale-90"
-                        >
-                          {val}
+                        <span className="font-mono font-black text-green-700 text-sm whitespace-nowrap shrink-0">
+                          {(item.price * item.quantity).toLocaleString()} {curr}
+                        </span>
+                        <button onClick={() => handleRemoveItem(item.productId)} className="min-w-[28px] min-h-[28px] p-1 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all flex items-center justify-center shrink-0">
+                          <Trash2 size={15}/>
                         </button>
-                      ))}
-                      <button onClick={() => setPaidAmount(prev => prev.slice(0, -1))} className="bg-slate-200 p-3 rounded-xl flex items-center justify-center hover:bg-slate-300">
-                        <Delete size={20}/>
-                      </button>
-                      <button onClick={() => setPaidAmount('')} className="bg-rose-100 text-rose-700 p-3 rounded-xl font-black text-xs hover:bg-rose-200 col-span-3">
-                        {lang === 'ar' ? 'مسح' : 'CLS'}
-                      </button>
-                    </div>
+                      </div>
 
-                    <div className="grid grid-cols-5 gap-1.5">
-                       {[
-                         { id: 'cash', labAr: 'نقدي', labEn: 'Cash', color: 'bg-green-600' },
-                         { id: 'vodafone', labAr: 'فودافون', labEn: 'VF Cash', color: 'bg-rose-600' },
-                         { id: 'instapay', labAr: 'انستا', labEn: 'Insta', color: 'bg-purple-600' },
-                         { id: 'bank', labAr: 'بنك', labEn: 'Bank', color: 'bg-indigo-600' },
-                         { id: 'card', labAr: 'فيزا', labEn: 'Visa', color: 'bg-blue-600' }
-                       ].map(m => (
-                         <button
-                           key={m.id}
-                           onClick={() => addPayment(m.id)}
-                           className={`p-2 rounded-lg text-white font-black text-[10px] shadow-sm transform transition-all active:scale-95 ${m.color}`}
-                         >
-                           {lang === 'ar' ? m.labAr : m.labEn}
-                         </button>
-                                ))
-                    }
+                      <div className="flex items-center justify-between gap-2 bg-slate-50 px-1.5 py-1 rounded-lg">
+                        <div className="flex items-center gap-1">
+                          <button 
+                            type="button"
+                            onClick={() => setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price: Math.max(0, i.price - 1) } : i))}
+                            className="w-6 h-6 flex items-center justify-center bg-white border border-slate-200 rounded text-slate-500 hover:text-green-600 transition-all"
+                          >
+                            <Minus size={12}/>
+                          </button>
+                          <input 
+                            type="number" 
+                            value={item.price}
+                            step="0.01"
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price: val } : i));
+                            }}
+                            className="w-16 bg-transparent text-sm font-black text-green-700 text-center outline-none font-mono"
+                          />
+                          <button 
+                            type="button"
+                            onClick={() => setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price: i.price + 1 } : i))}
+                            className="w-6 h-6 flex items-center justify-center bg-white border border-slate-200 rounded text-slate-500 hover:text-green-600 transition-all"
+                          >
+                            <Plus size={12}/>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg">
+                          <button 
+                            type="button"
+                            onClick={() => setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: Math.max(1, i.quantity - 1) } : i))}
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-50 text-slate-600"
+                          >
+                            <Minus size={14}/>
+                          </button>
+                          <input
+                            type="number"
+                            value={item.quantity}
+                            min="1"
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value) || 1;
+                              setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: Math.max(1, val) } : i));
+                            }}
+                            className="w-10 text-center text-sm font-black bg-transparent outline-none font-mono"
+                          />
+                          <button 
+                            type="button"
+                            onClick={() => {
+                              const prod = products.find(p => p.id === item.productId);
+                              const origQty = editingId
+                                ? (originalEditingItems.find(i => i.productId === item.productId)?.quantity || 0)
+                                : 0;
+                              if (item.quantity + 1 > ((prod?.quantity || 0) + origQty)) return;
+                              setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: i.quantity + 1 } : i));
+                            }}
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-50 text-slate-600"
+                          >
+                            <Plus size={14}/>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {selectedItems.length === 0 && (
+                    <div className="flex flex-col items-center justify-center text-slate-300 py-5">
+                      <ShoppingCart size={24} className="opacity-40 mb-1"/>
+                      <p className="text-xs font-black text-slate-400">{lang === 'ar' ? 'السلة فارغة — اختر أصنافاً للإضافة' : 'Cart is empty'}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact Warehouse & Safe Selectors */}
+                <div className="p-2 border-b border-slate-100 grid grid-cols-2 gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <label className="text-[11px] font-black text-slate-500">{lang === 'ar' ? 'المخزن' : 'Warehouse'}</label>
+                    <select
+                       value={selectedWarehouseId}
+                       onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                       className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm outline-none focus:border-green-500 transition-all font-black"
+                    >
+                       <option value="">{lang === 'ar' ? 'اختر مخزن' : 'Select'}</option>
+                       {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                    </select>
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <label className="text-[11px] font-black text-slate-500">{lang === 'ar' ? 'الخزنة' : 'Safe'}</label>
+                    <select
+                       value={selectedSafeId}
+                       onChange={(e) => setSelectedSafeId(e.target.value)}
+                       className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm outline-none focus:border-green-500 transition-all font-black"
+                    >
+                       <option value="">{lang === 'ar' ? 'اختر خزنة' : 'Select'}</option>
+                       {safes.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                    </select>
                   </div>
                 </div>
-              )}
-            </div>
+
+                {/* Compact Customer Details */}
+                <div className="p-2 border-b border-slate-100 space-y-1.5 bg-emerald-50/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-slate-600 truncate">
+                      {lang === 'ar' ? 'بيانات العميل' : 'Customer Details'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleQuickAddCustomer}
+                      disabled={savingQuickCustomer || !customer.trim()}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition-all disabled:opacity-40 whitespace-nowrap shrink-0"
+                    >
+                      <UserPlus size={12} />
+                      {lang === 'ar' ? 'حفظ العميل' : 'Save'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <div className="relative">
+                      <UserIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                      <input 
+                        list="pos-customers"
+                        value={customer}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomer(val);
+                          const match = customers.find(c => c.name?.trim().toLowerCase() === val.trim().toLowerCase());
+                          if (match?.phone) setCustomerPhone(match.phone);
+                        }}
+                        className="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm outline-none focus:border-green-500 transition-all font-bold"
+                        placeholder={lang === 'ar' ? "اسم العميل" : "Customer Name"}
+                      />
+                      <datalist id="pos-customers">
+                        {customers.map(c => <option key={c.id} value={c.name} />)}
+                      </datalist>
+                    </div>
+                    <div className="relative">
+                      <Smartphone className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                      <input 
+                        type="tel"
+                        dir="ltr"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        className="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm outline-none focus:border-green-500 transition-all font-bold"
+                        placeholder={lang === 'ar' ? "رقم الهاتف" : "Phone"}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* COMPACT CHECKOUT DETAILS (Discount, Tax, Payments, Numpad, Note) */}
+                <div className="p-2 bg-white space-y-2">
+                  <div className="flex justify-between items-center text-sm font-black text-slate-600 px-0.5">
+                    <span>{lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal'}</span>
+                    <span className="font-mono text-slate-900">{calculateSubtotal().toLocaleString()} {curr}</span>
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-1.5">
+                     <div className="min-w-0 space-y-0.5">
+                        <label className="text-[11px] font-black text-slate-500 block">{lang === 'ar' ? 'خصم' : 'Disc'}</label>
+                        <input 
+                          type="number"
+                          value={discount}
+                          onChange={(e) => setDiscount(e.target.value)}
+                          placeholder="0"
+                          className="w-full p-1.5 bg-rose-50/50 border border-rose-100 rounded-lg text-sm font-black outline-none text-rose-600 focus:ring-2 focus:ring-rose-200 transition-all text-center font-mono"
+                        />
+                     </div>
+                     <div className="min-w-0 space-y-0.5 text-center">
+                        <label className="text-[11px] font-black text-slate-500 flex items-center justify-center gap-0.5">
+                          {lockTaxZero && <Lock size={11} className="text-emerald-600 shrink-0" />}
+                          {lang === 'ar' ? 'ضريبة %' : 'Tax %'}
+                        </label>
+                        <input 
+                          type="number"
+                          value={effectiveTaxRate}
+                          disabled={lockTaxZero}
+                          onChange={(e) => {
+                            if (lockTaxZero) return;
+                            setTaxRate(parseFloat(e.target.value) || 0);
+                          }}
+                          className={`w-full p-1.5 border rounded-lg text-sm font-black outline-none transition-all text-center font-mono ${
+                            lockTaxZero
+                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-700 cursor-not-allowed'
+                              : 'bg-blue-50/50 border-blue-100 text-blue-600 focus:ring-2 focus:ring-blue-200'
+                          }`}
+                        />
+                     </div>
+                     <div className="min-w-0 space-y-0.5">
+                        <label className="text-[11px] font-black text-slate-500 block">{lang === 'ar' ? 'المدفوع' : 'Paid'}</label>
+                        <input 
+                          type="number"
+                          value={paidAmount}
+                          onChange={(e) => setPaidAmount(e.target.value)}
+                          placeholder="0"
+                          className="w-full p-1.5 bg-emerald-50/50 border border-emerald-200 rounded-lg text-sm font-black outline-none text-emerald-700 focus:ring-2 focus:ring-emerald-200 transition-all text-center font-mono"
+                        />
+                     </div>
+                  </div>
+
+                  {/* Persistent Lock Tax 0% Toggle */}
+                  <button
+                    type="button"
+                    onClick={handleToggleLockTaxZero}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs font-black transition-all ${
+                      lockTaxZero
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {lockTaxZero ? <Lock size={13} className="text-emerald-600" /> : <Unlock size={13} className="text-slate-400" />}
+                      {lang === 'ar' ? 'تثبيت الضريبة 0%' : 'Lock Tax 0%'}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      lockTaxZero ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {lockTaxZero ? (lang === 'ar' ? 'مُفعّل' : 'ON') : (lang === 'ar' ? 'تفعيل' : 'OFF')}
+                    </span>
+                  </button>
+
+                  {/* Split Payments List */}
+                  {payments.length > 0 && (
+                    <div className="space-y-1 pt-1 border-t border-slate-100">
+                      <div className="text-[11px] font-black text-slate-500">{lang === 'ar' ? 'المدفوعات' : 'Payments Added'}</div>
+                      <div className="space-y-1">
+                        {payments.map((p, idx) => (
+                          <div key={idx} className="flex justify-between items-center bg-green-50/50 p-1.5 rounded-lg text-xs border border-green-100/50">
+                            <div className="flex items-center gap-1.5">
+                              <CheckCircle2 size={14} className="text-green-500"/>
+                              <span className="font-black">
+                                {p.method === 'cash' ? (lang === 'ar' ? 'نقدي' : 'Cash') : 
+                                 p.method === 'card' ? (lang === 'ar' ? 'فيزا' : 'Visa') : 
+                                 p.method === 'bank' ? (lang === 'ar' ? 'تحويل' : 'Bank') : 
+                                 p.method === 'vodafone' ? (lang === 'ar' ? 'فودافون' : 'Vodafone') : 'Insta'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-black text-green-600 font-mono">{p.amount.toLocaleString()} {curr}</span>
+                              <button onClick={() => removePayment(idx)} className="text-rose-400 hover:text-rose-600">
+                                <XCircle size={15}/>
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1.5">
+                    <button 
+                      type="button"
+                      onClick={() => setPaidAmount(remainingAmount > 0 ? remainingAmount.toString() : totalAmount.toString())}
+                      className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-black transition-all bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <CheckCircle2 size={14}/>
+                      {lang === 'ar' ? 'دفع كامل' : 'Pay Exact'}
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => setShowNumpad(!showNumpad)}
+                      className={`flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap ${showNumpad ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50'}`}
+                    >
+                      {showNumpad ? <Delete size={14}/> : <Hash size={14}/>}
+                      {lang === 'ar' ? 'لوحة الدفع' : 'Pad'}
+                    </button>
+                  </div>
+
+                  {/* NUMPAD & SPLIT PAYMENT METHODS (Conditional) */}
+                  {showNumpad && (
+                    <div className="space-y-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 animate-in slide-in-from-bottom-5 duration-300">
+                      <div className="flex items-center gap-2">
+                         <div className="flex-1 bg-white p-2 rounded-lg border border-green-500 flex justify-between items-center shadow-inner">
+                            <span className="text-xs font-black text-slate-500">{lang === 'ar' ? 'المبلغ' : 'Amount'}</span>
+                            <span className="text-lg font-black text-green-700 font-mono">{paidAmount || '0'}</span>
+                         </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, '.', 0].map(val => (
+                          <button
+                            type="button"
+                            key={val}
+                            onClick={() => {
+                              if (val === '.') { if (!paidAmount.includes('.')) setPaidAmount(p => p + '.'); }
+                              else { setPaidAmount(p => p + val); }
+                            }}
+                            className="bg-white p-2 rounded-lg font-black text-base border border-slate-200 hover:bg-slate-100 transition-all active:scale-90"
+                          >
+                            {val}
+                          </button>
+                        ))}
+                        <button type="button" onClick={() => setPaidAmount(prev => prev.slice(0, -1))} className="bg-slate-200 p-2 rounded-lg flex items-center justify-center hover:bg-slate-300">
+                          <Delete size={18}/>
+                        </button>
+                        <button type="button" onClick={() => setPaidAmount('')} className="bg-rose-100 text-rose-700 p-2 rounded-lg font-black text-xs hover:bg-rose-200 col-span-3">
+                          {lang === 'ar' ? 'مسح' : 'CLS'}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+                         {[
+                           { id: 'cash', labAr: 'نقدي', labEn: 'Cash', color: 'bg-green-600' },
+                           { id: 'vodafone', labAr: 'فودافون', labEn: 'VF Cash', color: 'bg-rose-600' },
+                           { id: 'instapay', labAr: 'انستا', labEn: 'Insta', color: 'bg-purple-600' },
+                           { id: 'bank', labAr: 'بنك', labEn: 'Bank', color: 'bg-indigo-600' },
+                           { id: 'card', labAr: 'فيزا', labEn: 'Visa', color: 'bg-blue-600' }
+                         ].map(m => (
+                           <button
+                             type="button"
+                             key={m.id}
+                             onClick={() => addPayment(m.id)}
+                             className={`p-1.5 rounded-lg text-white font-black text-xs shadow-sm transition-all active:scale-95 ${m.color}`}
+                           >
+                             {lang === 'ar' ? m.labAr : m.labEn}
+                           </button>
+                         ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Optional Hold / Reservation Note */}
+                  <div>
+                    <input
+                      value={holdNote}
+                      onChange={(e) => setHoldNote(e.target.value)}
+                      placeholder={lang === 'ar' ? 'ملاحظة على الفاتورة (اختياري)...' : 'Invoice note (optional)...'}
+                      className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-indigo-400"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SLIM PINNED FOOTER: TOTAL + DIRECT SAVE & PRINT / QUICK SAVE */}
+              <div className="shrink-0 px-2.5 py-2 pb-safe bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] space-y-1.5">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="text-[11px] font-black text-slate-500 whitespace-nowrap">{lang === 'ar' ? 'الإجمالي:' : 'Total:'}</span>
+                    <span className="text-lg sm:text-xl font-black text-slate-900 font-mono leading-none tabular-nums">
+                      {totalAmount.toLocaleString()} <span className="text-xs font-sans text-slate-500">{curr}</span>
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="text-[11px] font-black text-slate-500 whitespace-nowrap">{lang === 'ar' ? 'المتبقي:' : 'Due:'}</span>
+                    <span className={`text-base sm:text-lg font-black font-mono leading-none tabular-nums ${remainingAmount > 0 ? 'text-rose-600' : 'text-green-600'}`}>
+                      {remainingAmount.toLocaleString()} <span className="text-xs font-sans">{curr}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button 
+                    type="button"
+                    disabled={savingInvoice}
+                    onClick={handleDirectSaveAndPrint}
+                    title={lang === 'ar' ? 'حفظ وطباعة مباشرة بدون تأكيد (F10 أو Ctrl+P)' : 'Save & Print immediately (F10 or Ctrl+P)'}
+                    className="min-h-[38px] bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-2.5 rounded-xl font-black text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {savingInvoice ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Printer size={15} />
+                    )}
+                    <span>{lang === 'ar' ? 'حفظ وطباعة' : 'Save & Print'}</span>
+                    <kbd className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono">F10</kbd>
+                  </button>
+
+                  <button 
+                    type="button"
+                    disabled={savingInvoice}
+                    onClick={handleDirectQuickSave}
+                    title={lang === 'ar' ? 'حفظ سريع بدون تأكيد أو طباعة (Ctrl+S)' : 'Quick Save without confirmation (Ctrl+S)'}
+                    className="min-h-[38px] bg-teal-700 hover:bg-teal-800 text-white py-2 px-2.5 rounded-xl font-black text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Zap size={15} />
+                    <span>{lang === 'ar' ? 'حفظ سريع' : 'Quick Save'}</span>
+                    <kbd className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono">Ctrl+S</kbd>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleHoldInvoice(false, 'held')}
+                    disabled={holding || selectedItems.length === 0}
+                    className="min-h-[32px] py-1.5 px-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Clock size={12} />
+                    <span>{lang === 'ar' ? 'حجز' : 'Hold'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleQuickPrint}
+                    disabled={selectedItems.length === 0 && !lastSavedSale}
+                    title={lang === 'ar' ? 'طباعة مباشرة على الطابعة' : 'Print directly'}
+                    className="min-h-[32px] py-1.5 px-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Printer size={12} />
+                    <span>{lang === 'ar' ? 'طابعة' : 'Print'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPreviewForCart("80mm", false)}
+                    disabled={selectedItems.length === 0}
+                    className="min-h-[32px] py-1.5 px-1.5 rounded-lg bg-slate-900 hover:bg-black text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Receipt size={12} />
+                    <span>80mm</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPreviewForCart("a4", false)}
+                    disabled={selectedItems.length === 0}
+                    className="min-h-[32px] py-1.5 px-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <FileText size={12} />
+                    <span>A4/PDF</span>
+                  </button>
+                </div>
+              </div>
+            </aside>
           </div>
-        </div>
-      </Card>
+        </Card>
       )}
 
-      {/* Filter Toolbar */}
+      {/* Excel Workbook for Sales Invoices & Returns */}
       {!showForm && (
-        <div className="flex flex-wrap gap-3 mb-6 bg-slate-50 p-4 rounded-2xl border-2 border-slate-100 items-end">
-          <div className="flex-1 min-w-[200px] space-y-1">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{t.customer}</label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
-              <input 
-                value={searchCustomer}
-                onChange={(e) => setSearchCustomer(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-4 focus:ring-green-100 transition-all outline-none"
-                placeholder={t.searchCustomer}
-              />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{t.fromDate}</label>
-            <input 
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-4 focus:ring-green-100 transition-all outline-none"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{t.toDate}</label>
-            <input 
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-4 focus:ring-green-100 transition-all outline-none"
-            />
-          </div>
-          <button 
-            onClick={() => { setStartDate(""); setEndDate(""); setSearchCustomer(""); }}
-            className="p-2.5 bg-slate-200 text-slate-500 rounded-xl hover:bg-slate-300 transition-all"
-          >
-            <Trash2 size={16}/>
-          </button>
-        </div>
-      )}
+        salesTab === 'history' ? (
+          <ErpExcelSheet
+            lang={lang}
+            titleAr="سجل فواتير المبيعات (صفحة إكسل)"
+            titleEn="Sales Invoices Workbook (Excel)"
+            subtitleAr="بحث متقدم برقم الفاتورة، العميل، الهاتف، الصنف، الكاشير، التاريخ، طريقة الدفع، ونطاق المبلغ"
+            subtitleEn="Advanced search by invoice #, customer, phone, item name, payment method, date & amount"
+            fileNamePrefix="sales_invoices"
+            rows={filteredSales}
+            searchValue={searchCustomer}
+            onSearchChange={setSearchCustomer}
+            searchMatcher={matchSaleQuery}
+            searchPlaceholderAr="ابحث برقم الفاتورة، اسم العميل، الهاتف، اسم صنف داخل الفاتورة، أو الملاحظة..."
+            searchPlaceholderEn="Search by invoice #, customer, phone, item name, cashier, or note..."
+            filterPanel={
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-black text-slate-600 ml-1">
+                    {lang === 'ar' ? 'فترة سريعة:' : 'Quick Range:'}
+                  </span>
+                  {[
+                    { id: 'today', ar: 'اليوم', en: 'Today' },
+                    { id: '7d', ar: 'آخر 7 أيام', en: 'Last 7D' },
+                    { id: '30d', ar: 'آخر 30 يوم', en: 'Last 30D' },
+                    { id: 'all', ar: 'كل الفترات', en: 'All Time' },
+                  ].map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => applySalesDatePreset(p.id as any)}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#107c41] hover:text-[#107c41] text-[11px] font-black text-slate-600 transition-colors"
+                    >
+                      {lang === 'ar' ? p.ar : p.en}
+                    </button>
+                  ))}
+                  {(startDate || endDate || searchCustomer || paymentMethodFilter !== 'all' || minAmountFilter || maxAmountFilter) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStartDate("");
+                        setEndDate("");
+                        setSearchCustomer("");
+                        setPaymentMethodFilter("all");
+                        setMinAmountFilter("");
+                        setMaxAmountFilter("");
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-[11px] font-black flex items-center gap-1"
+                    >
+                      <X size={12} />
+                      {lang === 'ar' ? 'مسح الفلاتر' : 'Clear Filters'}
+                    </button>
+                  )}
+                </div>
 
-      <div className="border rounded-xl overflow-hidden shadow-sm overflow-x-auto">
-        {salesTab === 'history' ? (
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b">
-            <tr className="text-slate-500 font-bold whitespace-nowrap">
-              <th className="p-4 text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => toggleSort('invoiceNo')}>
-                <div className="flex items-center gap-1">
-                  {t.invoiceNo}
-                  {sortField === 'invoiceNo' && (sortOrder === 'asc' ? <ArrowUp size={12}/> : <ArrowDown size={12}/>)}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                  <div className="space-y-0.5">
+                    <label className="text-[10px] font-black text-slate-500">{t.fromDate}</label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#107c41]"
+                    />
+                  </div>
+                  <div className="space-y-0.5">
+                    <label className="text-[10px] font-black text-slate-500">{t.toDate}</label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#107c41]"
+                    />
+                  </div>
+                  <div className="space-y-0.5">
+                    <label className="text-[10px] font-black text-slate-500">{lang === 'ar' ? 'طريقة الدفع' : 'Payment'}</label>
+                    <select
+                      value={paymentMethodFilter}
+                      onChange={(e) => setPaymentMethodFilter(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#107c41]"
+                    >
+                      <option value="all">{lang === 'ar' ? 'الكل' : 'All Methods'}</option>
+                      <option value="cash">{lang === 'ar' ? 'نقدي' : 'Cash'}</option>
+                      <option value="card">{lang === 'ar' ? 'بطاقة / فيزا' : 'Card'}</option>
+                      <option value="bank">{lang === 'ar' ? 'تحويل بنكي' : 'Bank'}</option>
+                      <option value="vodafone">{lang === 'ar' ? 'فودافون كاش' : 'Vodafone Cash'}</option>
+                      <option value="instapay">{lang === 'ar' ? 'انستا باي' : 'InstaPay'}</option>
+                      <option value="mixed">{lang === 'ar' ? 'دفع مختلط' : 'Mixed'}</option>
+                    </select>
+                  </div>
+                  <div className="space-y-0.5">
+                    <label className="text-[10px] font-black text-slate-500">{lang === 'ar' ? 'أقل مبلغ' : 'Min Total'}</label>
+                    <input
+                      type="number"
+                      placeholder="0"
+                      value={minAmountFilter}
+                      onChange={(e) => setMinAmountFilter(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold font-mono outline-none focus:border-[#107c41]"
+                    />
+                  </div>
+                  <div className="space-y-0.5">
+                    <label className="text-[10px] font-black text-slate-500">{lang === 'ar' ? 'أعلى مبلغ' : 'Max Total'}</label>
+                    <input
+                      type="number"
+                      placeholder="∞"
+                      value={maxAmountFilter}
+                      onChange={(e) => setMaxAmountFilter(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold font-mono outline-none focus:border-[#107c41]"
+                    />
+                  </div>
                 </div>
-              </th>
-              <th className="p-4 text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => toggleSort('customerName')}>
-                <div className="flex items-center gap-1">
-                  {t.customer}
-                  {sortField === 'customerName' && (sortOrder === 'asc' ? <ArrowUp size={12}/> : <ArrowDown size={12}/>)}
-                </div>
-              </th>
-              <th className="p-4 text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => toggleSort('createdAt')}>
-                <div className="flex items-center gap-1">
-                  {t.date}
-                  {sortField === 'createdAt' && (sortOrder === 'asc' ? <ArrowUp size={12}/> : <ArrowDown size={12}/>)}
-                </div>
-              </th>
-              <th className="p-4 text-right">{lang === 'ar' ? 'الدفع' : 'Payment'}</th>
-              <th className="p-4 text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => toggleSort('total')}>
-                <div className="flex items-center gap-1">
-                  {t.amount}
-                  {sortField === 'total' && (sortOrder === 'asc' ? <ArrowUp size={12}/> : <ArrowDown size={12}/>)}
-                </div>
-              </th>
-              <th className="p-4 text-center">{t.actions}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(filteredSales || []).map((sale) => (
-              <tr key={sale.id} className="border-b hover:bg-slate-50/50 transition-colors group">
-                <td className="p-4 font-mono text-xs font-black text-slate-600">{sale.invoiceNo}</td>
-                <td className="p-4 font-black text-slate-800">{sale.customerName}</td>
-                <td className="p-4 text-slate-400 text-xs font-bold">
-                  {sale.createdAt?.toDate ? sale.createdAt.toDate().toLocaleDateString() : '...'}
-                </td>
-                <td className="p-4">
-                   <span className="text-[10px] font-black uppercase bg-slate-100 px-2 py-1 rounded text-slate-500">
-                     {sale.paymentMethod || (lang === 'ar' ? 'نقدي' : 'Cash')}
-                   </span>
-                </td>
-                <td className="p-4 font-black text-green-600">{sale.total?.toLocaleString()} {curr}</td>
-                <td className="p-4">
-                   <div className="flex justify-center gap-1">
-                      <button 
-                        onClick={() => {
-                          const element = document.getElementById(`invoice-render-${sale.id}`);
-                          if (element) {
-                            const printWindow = printFrameRef.current?.contentWindow;
-                            if (printWindow) {
-                              printWindow.document.open();
-                              printWindow.document.write(`<html><head><title>Print</title></head><body>${element.innerHTML}</body></html>`);
-                              printWindow.document.close();
-                              printWindow.focus();
-                              printWindow.print();
-                            }
-                          }
-                        }}
-                        className="p-2 text-slate-300 hover:text-green-600 hover:bg-green-50 rounded-lg transition-all"
-                      >
-                        <Printer size={16}/>
-                      </button>
-                      <button 
-                        onClick={async () => {
-                           if (window.confirm(lang === 'ar' ? 'هل أنت متأكد من حذف هذه الفاتورة؟' : 'Are you sure you want to delete this invoice?')) {
-                             try { await deleteDoc(doc(db, "sales", sale.id)); } catch(e) {}
-                           }
-                        }}
-                        className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
-                      >
-                        <Trash2 size={16}/>
-                      </button>
-                   </div>
-                </td>
-              </tr>
-            ))}
-            {(!filteredSales || filteredSales.length === 0) && (
-              <tr>
-                <td colSpan={6} className="p-16 text-center text-slate-400 bg-slate-50">
-                   <ShoppingCart className="mx-auto opacity-10 mb-2" size={48}/>
-                   <p className="font-bold uppercase tracking-widest text-[10px]">{t.noData}</p>
-                </td>
-              </tr>
+              </div>
+            }
+            columns={[
+              {
+                id: 'invoiceNo',
+                headerAr: 'رقم الفاتورة',
+                headerEn: 'Invoice #',
+                width: 'min-w-[115px]',
+                exportValue: (s) => s.invoiceNo || s.id.slice(0, 6),
+                render: (s) => (
+                  <span className="font-mono text-xs font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                    {s.invoiceNo || s.id.slice(0, 6)}
+                  </span>
+                ),
+              },
+              {
+                id: 'createdAt',
+                headerAr: 'التاريخ والوقت',
+                headerEn: 'Date',
+                width: 'min-w-[130px]',
+                sortValue: (s) => s.createdAt?.toDate?.()?.getTime?.() || 0,
+                exportValue: (s) =>
+                  s.createdAt?.toDate ? s.createdAt.toDate().toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : '---',
+                render: (s) => (
+                  <span className="font-mono text-[11px] text-slate-500">
+                    {s.createdAt?.toDate ? s.createdAt.toDate().toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : '...'}
+                  </span>
+                ),
+              },
+              {
+                id: 'customerName',
+                headerAr: 'اسم العميل',
+                headerEn: 'Customer',
+                width: 'min-w-[140px]',
+                exportValue: (s) => s.customerName || (lang === 'ar' ? 'عميل نقدي' : 'Walk-in'),
+                render: (s) => <span className="font-black text-slate-900">{s.customerName || (lang === 'ar' ? 'عميل نقدي' : 'Walk-in')}</span>,
+              },
+              {
+                id: 'customerPhone',
+                headerAr: 'الهاتف',
+                headerEn: 'Phone',
+                width: 'min-w-[115px]',
+                exportValue: (s) => s.customerPhone || '',
+                render: (s) => <span className="font-mono text-slate-500" dir="ltr">{s.customerPhone || '---'}</span>,
+              },
+              {
+                id: 'items',
+                headerAr: 'الأصناف',
+                headerEn: 'Items',
+                width: 'min-w-[190px]',
+                exportValue: (s) =>
+                  Array.isArray(s.items)
+                    ? s.items.map((it: any) => `${it.name} (${it.quantity})`).join('، ')
+                    : '',
+                render: (s) => {
+                  const list = Array.isArray(s.items) ? s.items : [];
+                  return (
+                    <span className="text-[11px] font-semibold text-slate-600 line-clamp-2 max-w-[210px] block">
+                      {list.map((it: any) => `${it.name} ×${it.quantity}`).join(' · ') || '---'}
+                    </span>
+                  );
+                },
+              },
+              {
+                id: 'paymentMethod',
+                headerAr: 'طريقة الدفع',
+                headerEn: 'Payment',
+                align: 'center',
+                width: 'min-w-[105px]',
+                exportValue: (s) => getPaymentMethodArabic(s.paymentMethod),
+                render: (s) => (
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-black">
+                    {getPaymentMethodArabic(s.paymentMethod)}
+                  </span>
+                ),
+              },
+              {
+                id: 'total',
+                headerAr: 'الإجمالي',
+                headerEn: 'Total',
+                align: 'center',
+                sortValue: (s) => Number(s.total ?? s.amount ?? 0),
+                exportValue: (s) => Number(s.total ?? s.amount ?? 0),
+                render: (s) => (
+                  <span className={`font-mono font-black ${s.status === 'returned' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
+                    {Number(s.total ?? s.amount ?? 0).toLocaleString()} {curr}
+                  </span>
+                ),
+                footerSummary: (list) => (
+                  <span className="font-mono text-[#107c41]">
+                    {list.reduce((sum, r) => sum + (r.status === 'returned' ? 0 : Number(r.total ?? r.amount ?? 0)), 0).toLocaleString()} {curr}
+                  </span>
+                ),
+              },
+              {
+                id: 'paidAmount',
+                headerAr: 'المدفوع',
+                headerEn: 'Paid',
+                align: 'center',
+                sortValue: (s) => Number(s.paidAmount ?? s.total ?? s.amount ?? 0),
+                exportValue: (s) => Number(s.paidAmount ?? s.total ?? s.amount ?? 0),
+                render: (s) => (
+                  <span className="font-mono font-bold text-slate-700">
+                    {Number(s.paidAmount ?? s.total ?? s.amount ?? 0).toLocaleString()}
+                  </span>
+                ),
+                footerSummary: (list) => (
+                  <span className="font-mono text-emerald-700">
+                    {list.reduce((sum, r) => sum + (r.status === 'returned' ? 0 : Number(r.paidAmount ?? r.total ?? r.amount ?? 0)), 0).toLocaleString()} {curr}
+                  </span>
+                ),
+              },
+              {
+                id: 'remainingAmount',
+                headerAr: 'المتبقي',
+                headerEn: 'Remaining',
+                align: 'center',
+                sortValue: (s) => Number(s.remainingAmount || 0),
+                exportValue: (s) => Number(s.remainingAmount || 0),
+                render: (s) => {
+                  const rem = Number(s.remainingAmount || 0);
+                  return (
+                    <span className={`font-mono font-black ${rem > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+                      {rem.toLocaleString()}
+                    </span>
+                  );
+                },
+                footerSummary: (list) => (
+                  <span className="font-mono text-rose-600">
+                    {list.reduce((sum, r) => sum + (r.status === 'returned' ? 0 : Number(r.remainingAmount || 0)), 0).toLocaleString()} {curr}
+                  </span>
+                ),
+              },
+              {
+                id: 'status',
+                headerAr: 'الحالة',
+                headerEn: 'Status',
+                align: 'center',
+                width: 'min-w-[95px]',
+                exportValue: (s) =>
+                  s.status === 'returned'
+                    ? (lang === 'ar' ? 'مرتجع' : 'Returned')
+                    : Number(s.remainingAmount || 0) > 0
+                      ? (lang === 'ar' ? 'متبقي آجل' : 'Remaining')
+                      : (lang === 'ar' ? 'مدفوعة' : 'Paid'),
+                render: (s) => (
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                    s.status === 'returned'
+                      ? 'bg-rose-100 text-rose-700'
+                      : Number(s.remainingAmount || 0) > 0
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-700'
+                  }`}>
+                    {s.status === 'returned'
+                      ? (lang === 'ar' ? 'مرتجع' : 'Returned')
+                      : Number(s.remainingAmount || 0) > 0
+                        ? (lang === 'ar' ? 'متبقي آجل' : 'Due')
+                        : (lang === 'ar' ? 'مدفوعة' : 'Paid')}
+                  </span>
+                ),
+              },
+            ]}
+            sheets={[
+              { id: 'all', labelAr: 'جميع الفواتير', labelEn: 'All Invoices', filter: () => true },
+              {
+                id: 'paid',
+                labelAr: 'المدفوعة بالكامل',
+                labelEn: 'Fully Paid',
+                filter: (s) => s.status !== 'returned' && Number(s.remainingAmount || 0) <= 0,
+              },
+              {
+                id: 'due',
+                labelAr: 'آجل / متبقي',
+                labelEn: 'Unpaid / Partial',
+                filter: (s) => s.status !== 'returned' && Number(s.remainingAmount || 0) > 0,
+              },
+              {
+                id: 'returned',
+                labelAr: 'المرتجعات',
+                labelEn: 'Returned',
+                filter: (s) => s.status === 'returned',
+              },
+            ]}
+            actionsWidth="min-w-[235px]"
+            renderActions={(sale) => (
+              <div className="flex justify-center items-center gap-1">
+                {sale.status !== 'returned' && (
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(sale)}
+                    title={lang === 'ar' ? 'تعديل الفاتورة' : 'Edit Invoice'}
+                    className="p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-all"
+                  >
+                    <Edit2 size={14}/>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openPreviewForSale(sale, "80mm", false)}
+                  title={lang === 'ar' ? 'معاينة وطباعة 80 مم' : 'Preview & Print 80mm'}
+                  className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-all"
+                >
+                  <Receipt size={14}/>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPreviewForSale(sale, "a4", false)}
+                  title={lang === 'ar' ? 'معاينة وطباعة A4 وتحميل PDF' : 'Preview A4 & Download PDF'}
+                  className="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-all"
+                >
+                  <FileText size={14}/>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPreviewForSale(sale, "a4", true)}
+                  title={lang === 'ar' ? 'إرسال الفاتورة للعميل' : 'Send to Customer'}
+                  className="p-1.5 text-sky-600 bg-sky-50 hover:bg-sky-100 rounded-lg transition-all"
+                >
+                  <Send size={14}/>
+                </button>
+                {sale.status !== 'returned' && (
+                  <button
+                    type="button"
+                    onClick={() => handleReturnSale(sale)}
+                    title={lang === 'ar' ? 'مرتجع فاتورة للمخزون' : 'Return Invoice to Stock'}
+                    className="p-1.5 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg transition-all"
+                  >
+                    <RefreshCcw size={14}/>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSaleToDelete(sale)}
+                  title={lang === 'ar' ? 'مسح الفاتورة واسترجاع الأصناف للمخزون' : 'Delete Invoice & Restore Stock'}
+                  className="p-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-all"
+                >
+                  <Trash2 size={14}/>
+                </button>
+              </div>
             )}
-          </tbody>
-        </table>
+            emptyTextAr="لا توجد فواتير مطابقة لخيارات البحث"
+            emptyTextEn="No matching sales invoices"
+          />
         ) : (
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b">
-            <tr className="text-slate-500 font-bold whitespace-nowrap">
-              <th className="p-4 text-right">{t.invoiceNo}</th>
-              <th className="p-4 text-right">{t.customer}</th>
-              <th className="p-4 text-right">{t.date}</th>
-              <th className="p-4 text-right">{lang === 'ar' ? 'السبب' : 'Reason'}</th>
-              <th className="p-4 text-right">{t.amount}</th>
-              <th className="p-4 text-center">{t.actions}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(returns || []).map((ret) => (
-              <tr key={ret.id} className="border-b hover:bg-rose-50/10 transition-colors group">
-                <td className="p-4 font-mono text-xs font-black text-rose-600">{ret.originalInvoiceNo}</td>
-                <td className="p-4 font-black text-slate-800">{ret.customerName}</td>
-                <td className="p-4 text-slate-400 text-xs font-bold">
-                  {ret.createdAt?.toDate ? ret.createdAt.toDate().toLocaleDateString() : '...'}
-                </td>
-                <td className="p-4 text-xs italic text-slate-500">{ret.reason}</td>
-                <td className="p-4 font-black text-rose-600">{ret.total?.toLocaleString()} {curr}</td>
-                <td className="p-4">
-                   <div className="flex justify-center gap-1">
-                      <button 
-                        onClick={async () => {
-                           if (window.confirm(lang === 'ar' ? 'هل أنت متأكد من حذف هذا السجل؟' : 'Are you sure you want to delete this record?')) {
-                             try { await deleteDoc(doc(db, "sales_returns", ret.id)); } catch(e) {}
-                           }
-                        }}
-                        className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
-                      >
-                        <Trash2 size={16}/>
-                      </button>
-                   </div>
-                </td>
-              </tr>
-            ))}
-            {(!returns || returns.length === 0) && (
-              <tr>
-                <td colSpan={6} className="p-16 text-center text-slate-400 bg-slate-50">
-                   <RefreshCcw className="mx-auto opacity-10 mb-2" size={48}/>
-                   <p className="font-bold uppercase tracking-widest text-[10px]">{t.noReturns}</p>
-                </td>
-              </tr>
+          <ErpExcelSheet<any>
+            lang={lang}
+            titleAr="سجل مرتجعات المبيعات (صفحة إكسل)"
+            titleEn="Sales Returns Workbook (Excel)"
+            fileNamePrefix="sales_returns"
+            rows={(returns || []) as any[]}
+            columns={[
+              {
+                id: 'originalInvoiceNo',
+                headerAr: 'رقم الفاتورة الأصلية',
+                headerEn: 'Original Invoice #',
+                exportValue: (r) => r.originalInvoiceNo || '',
+                render: (r) => <span className="font-mono text-xs font-black text-rose-600">{r.originalInvoiceNo}</span>,
+              },
+              {
+                id: 'customerName',
+                headerAr: 'العميل',
+                headerEn: 'Customer',
+                exportValue: (r) => r.customerName || '',
+                render: (r) => <span className="font-black text-slate-800">{r.customerName}</span>,
+              },
+              {
+                id: 'date',
+                headerAr: 'تاريخ المرتجع',
+                headerEn: 'Return Date',
+                sortValue: (r) => r.createdAt?.toDate?.()?.getTime?.() || 0,
+                exportValue: (r) => r.createdAt?.toDate ? r.createdAt.toDate().toLocaleDateString() : '---',
+                render: (r) => <span className="font-mono text-xs text-slate-500">{r.createdAt?.toDate ? r.createdAt.toDate().toLocaleDateString() : '...'}</span>,
+              },
+              {
+                id: 'reason',
+                headerAr: 'السبب',
+                headerEn: 'Reason',
+                exportValue: (r) => r.reason || '',
+                render: (r) => <span className="text-xs text-slate-600">{r.reason || '---'}</span>,
+              },
+              {
+                id: 'total',
+                headerAr: 'قيمة المرتجع',
+                headerEn: 'Return Total',
+                align: 'center',
+                sortValue: (r) => Number(r.total || 0),
+                exportValue: (r) => Number(r.total || 0),
+                render: (r) => <span className="font-mono font-black text-rose-600">{Number(r.total || 0).toLocaleString()} {curr}</span>,
+                footerSummary: (list) => (
+                  <span className="font-mono text-rose-600">
+                    {list.reduce((s, r) => s + Number(r.total || 0), 0).toLocaleString()} {curr}
+                  </span>
+                ),
+              },
+            ]}
+            sheets={[{ id: 'all', labelAr: 'جميع المرتجعات', labelEn: 'All Returns', filter: () => true }]}
+            renderActions={(ret) => (
+              <div className="flex justify-center gap-1">
+                {returnConfirmDeleteId !== ret.id ? (
+                  <button
+                    type="button"
+                    onClick={() => setReturnConfirmDeleteId(ret.id)}
+                    className="p-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                  >
+                    <Trash2 size={14}/>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await deleteDoc(doc(db, "sales_returns", ret.id));
+                        setReturnConfirmDeleteId(null);
+                      } catch (err) {
+                        handleFirestoreError(err, OperationType.DELETE, "sales_returns/" + ret.id);
+                      }
+                    }}
+                    className="px-2 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-black"
+                  >
+                    {lang === 'ar' ? 'تأكيد' : 'Confirm'}
+                  </button>
+                )}
+              </div>
             )}
-          </tbody>
-        </table>
-        )}
-      </div>
+            emptyTextAr="لا توجد مرتجعات مسجلة"
+            emptyTextEn="No returns recorded"
+          />
+        )
+      )}
 
       {/* HIDDEN RENDER TARGETS */}
-      <iframe ref={printFrameRef} style={{ display: 'none' }} title="Print Frame" />
+      <iframe ref={printFrameRef} style={{ position: 'fixed', right: 0, bottom: 0, width: 0, height: 0, border: 0, opacity: 0, pointerEvents: 'none' }} title="Print Frame" />
       <div className="hidden-invoices" style={{ position: 'absolute', top: '-9999px', left: '-9999px' }}>
         {sales.map((sale) => (
           <div key={`render-${sale.id}`} id={`invoice-render-${sale.id}`} style={{ width: '800px', padding: '40px', background: 'white', fontFamily: 'Arial', display: 'none' }} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -5161,12 +6658,269 @@ const SalesView = memo(({ lang, currency, initialHeldSale, onClearResume, logo, 
           </div>
         ))}
       </div>
+
+      {/* Unified Invoice Preview (80mm / A4 / PDF / Send to Customer) */}
+      <DocumentPreviewModal
+        isOpen={Boolean(previewInvoice)}
+        onClose={() => setPreviewInvoice(null)}
+        lang={lang}
+        currency={curr}
+        company={{
+          name: companyName || settings?.companyName || "SAM ERP",
+          logo: logo || settings?.logoPath || "",
+          logoTimestamp,
+          phone: settings?.phone,
+          whatsapp: settings?.whatsapp,
+          address: settings?.address,
+          governorate: settings?.governorate,
+          slogan: settings?.slogan,
+        }}
+        mode="invoice"
+        invoice={previewInvoice}
+        initialFormat={previewFormat}
+        initialShowSend={previewShowSend}
+      />
+
+      {/* Confirm Save Invoice Modal */}
+      {showConfirmSaveModal && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          dir={lang === 'ar' ? 'rtl' : 'ltr'}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingInvoice) setShowConfirmSaveModal(false);
+          }}
+        >
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto border border-slate-100">
+            <div className={`p-5 text-white flex items-center justify-between ${editingId ? 'bg-amber-600' : 'bg-emerald-600'}`}>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                  <CheckCircle2 size={22} />
+                </div>
+                <div>
+                  <h4 className="font-black text-base">
+                    {editingId
+                      ? (lang === 'ar' ? 'تأكيد حفظ تعديلات الفاتورة' : 'Confirm Save Invoice Changes')
+                      : (lang === 'ar' ? 'تأكيد حفظ فاتورة المبيعات' : 'Confirm Save Sales Invoice')}
+                  </h4>
+                  <p className="text-xs text-white/85 font-semibold">
+                    {customer.trim() || (lang === 'ar' ? 'عميل نقدي' : 'Cash Customer')}
+                    {customerPhone.trim() ? ` — ${customerPhone.trim()}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !savingInvoice && setShowConfirmSaveModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/20 transition-all"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Compact Items List */}
+              <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 max-h-44 overflow-y-scroll pos-scrollbar space-y-1.5">
+                {selectedItems.map((it, idx) => (
+                  <div key={idx} className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-slate-800 truncate flex-1">{it.name}</span>
+                    <span className="font-mono text-[11px] text-slate-500 mx-2">
+                      {it.quantity} × {Number(it.price || 0).toLocaleString()}
+                    </span>
+                    <span className="font-black font-mono text-slate-900">
+                      {(Number(it.price || 0) * Number(it.quantity || 0)).toLocaleString()} {curr}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Financial Summary */}
+              <div className="bg-emerald-50/50 rounded-2xl p-3.5 border border-emerald-100 space-y-1.5 text-xs">
+                <div className="flex justify-between font-bold text-slate-600">
+                  <span>{lang === 'ar' ? 'عدد الأصناف / القطع' : 'Items / Qty'}</span>
+                  <span className="font-mono">
+                    {selectedItems.length} / {selectedItems.reduce((s, i) => s + Number(i.quantity || 0), 0)}
+                  </span>
+                </div>
+                <div className="flex justify-between font-bold text-slate-600">
+                  <span>{lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal'}</span>
+                  <span className="font-mono">{calculateSubtotal().toLocaleString()} {curr}</span>
+                </div>
+                {discountVal > 0 && (
+                  <div className="flex justify-between font-bold text-rose-600">
+                    <span>{lang === 'ar' ? 'الخصم' : 'Discount'}</span>
+                    <span className="font-mono">-{discountVal.toLocaleString()} {curr}</span>
+                  </div>
+                )}
+                {taxRate > 0 && (
+                  <div className="flex justify-between font-bold text-blue-600">
+                    <span>{lang === 'ar' ? `الضريبة (${taxRate}%)` : `Tax (${taxRate}%)`}</span>
+                    <span className="font-mono">{(calculateSubtotal() * (taxRate / 100)).toLocaleString()} {curr}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-black text-base text-slate-900 pt-1.5 border-t border-emerald-200">
+                  <span>{lang === 'ar' ? 'الإجمالي النهائي' : 'Grand Total'}</span>
+                  <span className="font-mono text-emerald-700">{totalAmount.toLocaleString()} {curr}</span>
+                </div>
+                <div className="flex justify-between font-bold text-slate-600">
+                  <span>{lang === 'ar' ? 'المدفوع' : 'Paid'}</span>
+                  <span className="font-mono">{paidVal.toLocaleString()} {curr}</span>
+                </div>
+                <div className={`flex justify-between font-black ${remainingAmount > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                  <span>{lang === 'ar' ? 'المتبقي' : 'Remaining'}</span>
+                  <span className="font-mono">{remainingAmount.toLocaleString()} {curr}</span>
+                </div>
+              </div>
+
+              {/* Confirmation Actions */}
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={savingInvoice}
+                  onClick={async () => {
+                    setSavingInvoice(true);
+                    try {
+                      const snapshotItems = [...selectedItems];
+                      const res = await handleSaveSales();
+                      if (res) {
+                        setShowConfirmSaveModal(false);
+                        if (snapshotItems.length > 0) {
+                          openPreviewForCart("80mm", false, res);
+                        }
+                        clearSale();
+                      } else {
+                        setShowConfirmSaveModal(false);
+                      }
+                    } finally {
+                      setSavingInvoice(false);
+                    }
+                  }}
+                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-200 transition-all disabled:opacity-50"
+                >
+                  {savingInvoice ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Receipt size={16} />
+                  )}
+                  {lang === 'ar' ? 'تأكيد الحفظ والمعاينة / الطباعة (80 مم)' : 'Confirm Save & Preview (80mm)'}
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={savingInvoice}
+                    onClick={async () => {
+                      setSavingInvoice(true);
+                      try {
+                        const res = await handleSaveSales();
+                        if (res) {
+                          setShowConfirmSaveModal(false);
+                          clearSale();
+                        } else {
+                          setShowConfirmSaveModal(false);
+                        }
+                      } finally {
+                        setSavingInvoice(false);
+                      }
+                    }}
+                    className="py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-black text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
+                  >
+                    <Save size={14} />
+                    {lang === 'ar' ? 'تأكيد الحفظ فقط' : 'Confirm & Save Only'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingInvoice}
+                    onClick={() => setShowConfirmSaveModal(false)}
+                    className="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs transition-all"
+                  >
+                    {lang === 'ar' ? 'مراجعة / إلغاء' : 'Cancel / Review'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Invoice & Restore Inventory Confirmation Modal */}
+      {saleToDelete && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          dir={lang === 'ar' ? 'rtl' : 'ltr'}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingSale) setSaleToDelete(null);
+          }}
+        >
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto border border-slate-100">
+            <div className="p-5 bg-rose-600 text-white flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                <AlertTriangle size={22} />
+              </div>
+              <div>
+                <h4 className="font-black text-base">
+                  {lang === 'ar' ? 'مسح الفاتورة واسترجاع الأصناف للمخزون' : 'Delete Invoice & Restore Stock'}
+                </h4>
+                <p className="text-xs text-rose-100 font-semibold">
+                  {saleToDelete.invoiceNo || saleToDelete.id} — {saleToDelete.customerName}
+                </p>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-sm text-slate-700 font-bold leading-relaxed">
+                {saleToDelete.status === 'returned'
+                  ? (lang === 'ar'
+                      ? 'سيتم مسح سجل هذه الفاتورة نهائياً (الأصناف مسترجعة للمخزون مسبقاً).'
+                      : 'This invoice record will be permanently deleted (items were already restored).')
+                  : (lang === 'ar'
+                      ? 'سيتم مسح هذه الفاتورة نهائياً وإعادة كميات جميع الأصناف التالية تلقائياً إلى المخزون:'
+                      : 'This invoice will be deleted and all item quantities below will be automatically restored to inventory:')}
+              </p>
+
+              {saleToDelete.status !== 'returned' && Array.isArray(saleToDelete.items) && saleToDelete.items.length > 0 && (
+                <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 max-h-44 overflow-y-scroll pos-scrollbar space-y-1.5">
+                  {saleToDelete.items.map((it: any, idx: number) => (
+                    <div key={idx} className="flex justify-between items-center text-xs">
+                      <span className="font-bold text-slate-800">{it.name}</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-black font-mono">
+                        +{it.quantity}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSaleToDelete(null)}
+                  disabled={deletingSale}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black"
+                >
+                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteSaleWithRestore}
+                  disabled={deletingSale}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-rose-200 disabled:opacity-50"
+                >
+                  {deletingSale ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Trash2 size={15} />
+                  )}
+                  {lang === 'ar' ? 'تأكيد المسح واسترجاع المخزون' : 'Delete & Restore Stock'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </Card>
   );
 });
 
 const SuppliersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: string }) => {
-  const t = translations[lang];
   const curr = currency || "EGP";
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [purchases, setPurchases] = useState<any[]>([]);
@@ -5179,15 +6933,21 @@ const SuppliersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
   const [newSupplierPhone, setNewSupplierPhone] = useState("");
   const [newSupplierAddress, setNewSupplierAddress] = useState("");
   const [openingBalance, setOpeningBalance] = useState("0");
-  const [balanceType, setBalanceType] = useState<'credit' | 'debit'>('credit'); // Credit: we owe them, Debit: they owe us
+  const [balanceType, setBalanceType] = useState<'credit' | 'debit'>('credit');
   const [selectedSupplierForStatement, setSelectedSupplierForStatement] = useState<any>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Quick-add row inside Excel sheet
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickAddress, setQuickAddress] = useState("");
+  const [quickOpening, setQuickOpening] = useState("0");
 
   useEffect(() => {
-    // We get suppliers from a dedicated collection or infer from purchases
-    // For better management, let's use a "suppliers" collection
     const unsubSuppliers = onSnapshot(collection(db, "suppliers"), (snapshot) => {
       setSuppliers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
+    }, (err) => handleFirestoreError(err, OperationType.GET, "suppliers"));
 
     const unsubPurchases = onSnapshot(collection(db, "purchases"), (snapshot) => {
       setPurchases(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
@@ -5201,12 +6961,13 @@ const SuppliersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
   }, []);
 
   const handleAddSupplier = async () => {
-    if (!newSupplierName) return;
+    if (!newSupplierName.trim()) return;
+    setFeedback(null);
     try {
       await addDoc(collection(db, "suppliers"), {
-        name: newSupplierName,
-        phone: newSupplierPhone,
-        address: newSupplierAddress,
+        name: newSupplierName.trim().slice(0, 100),
+        phone: newSupplierPhone.trim().slice(0, 30),
+        address: newSupplierAddress.trim(),
         openingBalance: parseFloat(openingBalance) || 0,
         balanceType: balanceType,
         createdAt: serverTimestamp()
@@ -5217,227 +6978,457 @@ const SuppliersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
       setOpeningBalance("0");
       setBalanceType('credit');
       setShowAdd(false);
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تمت إضافة المورد بنجاح' : 'Supplier added successfully' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, "suppliers");
+    }
+  };
+
+  const handleQuickAddSupplier = async () => {
+    if (!quickName.trim()) return;
+    setFeedback(null);
+    try {
+      await addDoc(collection(db, "suppliers"), {
+        name: quickName.trim().slice(0, 100),
+        phone: quickPhone.trim().slice(0, 30),
+        address: quickAddress.trim(),
+        openingBalance: parseFloat(quickOpening) || 0,
+        balanceType: 'credit',
+        createdAt: serverTimestamp(),
+      });
+      setQuickName("");
+      setQuickPhone("");
+      setQuickAddress("");
+      setQuickOpening("0");
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تمت إضافة المورد مباشرة في الجدول' : 'Supplier added to sheet' });
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, "suppliers");
     }
   };
 
   const getSupplierStats = (supplier: any) => {
-    const supplierPurchases = purchases.filter(p => p.supplierName === supplier.name);
-    const supplierExtraPayments = supplierPayments.filter(p => p.supplierName === supplier.name);
-    
-    const totalPurchased = supplierPurchases.reduce((sum, p) => sum + (p.total || 0), 0);
-    const totalPaidInPurchases = supplierPurchases.reduce((sum, p) => sum + (p.paidAmount || 0), 0);
-    const totalExtraPayments = supplierExtraPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-    
+    const supplierPurchases = purchases.filter(p => p.supplierName === supplier.name && p.status !== 'returned');
+    const supplierExtraPayments = supplierPayments.filter(p => p.supplierId === supplier.id || p.supplierName === supplier.name);
+
+    const totalPurchased = supplierPurchases.reduce((sum, p) => sum + Number(p.total || p.amount || 0), 0);
+    const totalPaidInPurchases = supplierPurchases.reduce((sum, p) => sum + Number(p.paidAmount || 0), 0);
+    const totalExtraPayments = supplierExtraPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
     const totalPaid = totalPaidInPurchases + totalExtraPayments;
-    
-    // Calculate current balance
-    // Start with opening balance
-    let balance = (supplier.openingBalance || 0) * (supplier.balanceType === 'credit' ? 1 : -1);
-    // Add net debt from purchases (Total - Paid)
+
+    let balance = Number(supplier.openingBalance || 0) * (supplier.balanceType === 'debit' ? -1 : 1);
     balance += (totalPurchased - totalPaid);
-    
-    return { 
-      totalPurchased, 
-      totalPaid, 
+
+    return {
+      totalPurchased,
+      totalPaid,
       totalExtraPayments,
       balance,
-      balanceLabel: balance >= 0 ? (lang === 'ar' ? 'دائن' : 'Credit') : (lang === 'ar' ? 'مدين' : 'Debit')
+      balanceLabel: balance > 0
+        ? (lang === 'ar' ? 'دائن (له رصيد)' : 'Credit')
+        : balance < 0
+          ? (lang === 'ar' ? 'مدين (عليه رصيد)' : 'Debit')
+          : (lang === 'ar' ? 'متزن' : 'Settled')
     };
   };
 
+  const enrichedSuppliers = useMemo(() => {
+    return suppliers.map((s) => ({
+      ...s,
+      ...getSupplierStats(s),
+    }));
+  }, [suppliers, purchases, supplierPayments, lang]);
+
   const handleRecordPayment = async () => {
     if (!showPaymentModal || !paymentAmount) return;
+    const amt = parseFloat(paymentAmount);
+    if (!amt || amt <= 0) return;
+    setFeedback(null);
     try {
       await addDoc(collection(db, "supplierPayments"), {
         supplierId: showPaymentModal.id,
         supplierName: showPaymentModal.name,
-        amount: parseFloat(paymentAmount) || 0,
-        note: paymentNote,
+        amount: amt,
+        date: new Date().toISOString().split('T')[0],
+        paymentMethod: 'cash',
+        note: paymentNote.trim(),
         createdAt: serverTimestamp()
       });
       setShowPaymentModal(null);
       setPaymentAmount("");
       setPaymentNote("");
-      alert(lang === 'ar' ? "تم تسجيل الدفعة بنجاح" : "Payment recorded successfully");
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تم تسجيل دفعة السداد للمورد بنجاح' : 'Supplier payment recorded successfully' });
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, "supplierPayments");
     }
   };
 
   const handleDeleteSupplier = async (id: string) => {
-    if (!window.confirm(lang === 'ar' ? 'حذف المورد؟' : 'Delete supplier?')) return;
+    setFeedback(null);
     try {
       await deleteDoc(doc(db, "suppliers", id));
+      setConfirmDeleteId(null);
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تم حذف المورد بنجاح' : 'Supplier deleted' });
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, "suppliers/" + id);
     }
   };
 
+  const handleSupplierCellSave = async (row: any, colId: string, val: string) => {
+    const update: Record<string, any> = {};
+    if (colId === 'name') {
+      if (!val.trim()) throw new Error(lang === 'ar' ? 'اسم المورد مطلوب' : 'Supplier name is required');
+      update.name = val.trim().slice(0, 100);
+    } else if (colId === 'phone') {
+      update.phone = val.trim().slice(0, 30);
+    } else if (colId === 'address') {
+      update.address = val.trim();
+    } else if (colId === 'openingBalance') {
+      update.openingBalance = parseFloat(val) || 0;
+    } else if (colId === 'balanceType') {
+      update.balanceType = val === 'debit' ? 'debit' : 'credit';
+    }
+    await updateDoc(doc(db, "suppliers", row.id), update);
+  };
+
+  const handleImportSuppliers = async (rows: Record<string, any>[]) => {
+    let added = 0;
+    for (const r of rows) {
+      const name = String(r['اسم المورد'] || r['المورد'] || r['Supplier'] || r['Name'] || r['name'] || '').trim();
+      if (!name) continue;
+      const phone = String(r['الهاتف'] || r['رقم الهاتف'] || r['Phone'] || r['phone'] || '').trim().slice(0, 30);
+      const address = String(r['العنوان'] || r['Address'] || r['address'] || '').trim();
+      const opening = parseFloat(String(r['الرصيد الافتتاحي'] || r['Opening Balance'] || r['openingBalance'] || '0')) || 0;
+      await addDoc(collection(db, "suppliers"), {
+        name: name.slice(0, 100),
+        phone,
+        address,
+        openingBalance: opening,
+        balanceType: 'credit',
+        createdAt: serverTimestamp(),
+      });
+      added++;
+    }
+    return added;
+  };
+
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/50 backdrop-blur-xl p-6 rounded-[2rem] border border-white shadow-sm">
-         <div>
-            <h3 className="font-black text-3xl text-slate-900 tracking-tight flex items-center gap-3">
-               <div className="w-2 h-8 bg-indigo-600 rounded-full shadow-[0_0_15px_rgba(79,70,229,0.3)]"></div>
-               {lang === 'ar' ? 'إدارة الموردين' : 'Supplier Management'}
-            </h3>
-            <p className="text-slate-400 font-bold text-xs mt-1 uppercase tracking-widest">{lang === 'ar' ? 'متابعة حسابات الموردين وفواتير الشراء' : 'Manage supplier accounts and purchase invoices'}</p>
-         </div>
-         <button 
-           onClick={() => setShowAdd(!showAdd)}
-           className={`${showAdd ? 'bg-slate-900' : 'bg-indigo-600 shadow-indigo-100 shadow-xl'} text-white px-8 py-4 rounded-2xl font-black transition-all hover:opacity-90 active:scale-95 flex items-center gap-2`}
-         >
-           {showAdd ? (lang === 'ar' ? 'إلغاء' : 'Cancel') : (
-             <><PlusCircle size={18}/> {lang === 'ar' ? 'إضافة مورد جديد' : 'New Supplier'}</>
-           )}
-         </button>
-      </div>
+    <div className="space-y-5">
+      {feedback && (
+        <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between border ${
+          feedback.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+        }`}>
+          <span className="flex items-center gap-2">
+            {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+            {feedback.text}
+          </span>
+          <button type="button" onClick={() => setFeedback(null)}><X size={14} /></button>
+        </div>
+      )}
 
       {showAdd && (
-        <Card className="p-8 bg-white/80 backdrop-blur-xl border-none shadow-[0_20px_50px_rgba(0,0,0,0.04)] rounded-[2.5rem] animate-in zoom-in-95 duration-500">
-           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="space-y-2">
-                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{lang === 'ar' ? 'اسم المورد' : 'Supplier Name'}</label>
+        <Card className="p-5 sm:p-6 bg-white border border-slate-200 shadow-md rounded-3xl">
+           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-1.5">
+                 <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'اسم المورد' : 'Supplier Name'}</label>
                  <input 
                    value={newSupplierName}
                    onChange={e => setNewSupplierName(e.target.value)}
-                   className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
                    placeholder={lang === 'ar' ? "مثال: شركة النصر" : "e.g. Al-Nasr Co."}
                  />
               </div>
-              <div className="space-y-2">
-                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{lang === 'ar' ? 'رقم الهاتف' : 'Phone'}</label>
+              <div className="space-y-1.5">
+                 <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'رقم الهاتف' : 'Phone'}</label>
                  <input 
                    value={newSupplierPhone}
                    onChange={e => setNewSupplierPhone(e.target.value)}
-                   className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
                    placeholder="01xxxxxxxxx"
                  />
               </div>
-              <div className="space-y-2 md:col-span-2">
-                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{lang === 'ar' ? 'العنوان' : 'Address'}</label>
+              <div className="space-y-1.5 md:col-span-2">
+                 <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'العنوان' : 'Address'}</label>
                  <input 
                    value={newSupplierAddress}
                    onChange={e => setNewSupplierAddress(e.target.value)}
-                   className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
                    placeholder={lang === 'ar' ? "العنوان بالتفصيل" : "Detailed Address"}
                  />
               </div>
-              <div className="space-y-2">
-                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{lang === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}</label>
+              <div className="space-y-1.5">
+                 <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}</label>
                  <input 
                    type="number"
                    value={openingBalance}
                    onChange={e => setOpeningBalance(e.target.value)}
-                   className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold font-mono outline-none focus:border-[#107c41]"
                  />
               </div>
-              <div className="space-y-2">
-                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">{lang === 'ar' ? 'نوع الرصيد' : 'Balance Type'}</label>
+              <div className="space-y-1.5">
+                 <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'نوع الرصيد' : 'Balance Type'}</label>
                  <select 
                    value={balanceType}
                    onChange={e => setBalanceType(e.target.value as any)}
-                   className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
                  >
-                   <option value="credit">{lang === 'ar' ? 'دائن (له أموال)' : 'Credit (Supplier is Owed)'}</option>
-                   <option value="debit">{lang === 'ar' ? 'مدين (عليه أموال)' : 'Debit (Supplier Owes Us)'}</option>
+                   <option value="credit">{lang === 'ar' ? 'دائن (له أموال)' : 'Credit (Owed)'}</option>
+                   <option value="debit">{lang === 'ar' ? 'مدين (عليه أموال)' : 'Debit (Owes Us)'}</option>
                  </select>
               </div>
            </div>
-           <button 
-             onClick={handleAddSupplier}
-             className="w-full bg-slate-900 text-white p-5 rounded-2xl font-black mt-8 hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 flex items-center justify-center gap-3"
-           >
-             <Save size={20}/>
-             {lang === 'ar' ? 'حفظ المورد' : 'Save Supplier'}
-           </button>
+           <div className="flex gap-2 mt-5">
+             <button
+               type="button"
+               onClick={() => setShowAdd(false)}
+               className="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 font-black text-xs"
+             >
+               {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+             </button>
+             <button 
+               type="button"
+               onClick={handleAddSupplier}
+               className="flex-1 bg-[#107c41] text-white py-3 rounded-xl font-black text-xs hover:bg-emerald-800 transition-all shadow-md flex items-center justify-center gap-2"
+             >
+               <Save size={16}/>
+               {lang === 'ar' ? 'حفظ المورد' : 'Save Supplier'}
+             </button>
+           </div>
         </Card>
       )}
 
-      {/* SUPPLIERS TABLE */}
-      <Card className="border-none shadow-[0_20px_50px_rgba(0,0,0,0.04)] rounded-[2.5rem] overflow-hidden bg-white">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead className="bg-slate-50/50">
-              <tr className="text-slate-400 font-black uppercase text-[10px] tracking-widest">
-                <th className="px-6 py-5">{lang === 'ar' ? 'المورد' : 'Supplier'}</th>
-                <th className="px-6 py-5">{lang === 'ar' ? 'الهاتف' : 'Phone'}</th>
-                <th className="px-6 py-5">{lang === 'ar' ? 'العنوان' : 'Address'}</th>
-                <th className="px-6 py-5 text-center">{lang === 'ar' ? 'الرصيد الحالي' : 'Current Balance'}</th>
-                <th className="px-6 py-5 text-center">{lang === 'ar' ? 'إجراءات' : 'Actions'}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {suppliers.map(s => {
-                const stats = getSupplierStats(s);
-                return (
-                  <tr key={s.id} className="hover:bg-indigo-50/10 transition-colors group">
-                    <td className="px-6 py-5">
-                       <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black text-sm uppercase">
-                             {(s.name || 'S').charAt(0)}
-                          </div>
-                          <span className="font-black text-slate-900">{s.name}</span>
-                       </div>
-                    </td>
-                    <td className="px-6 py-5 text-slate-500 font-bold">{s.phone || '---'}</td>
-                    <td className="px-6 py-5 text-slate-400 text-xs font-medium truncate max-w-[200px]">{s.address || '---'}</td>
-                    <td className="px-6 py-5 text-center">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className={`text-lg font-black tracking-tight ${stats.balance > 0 ? 'text-rose-600' : stats.balance < 0 ? 'text-emerald-600' : 'text-slate-300'}`}>
-                          {Math.abs(stats.balance).toLocaleString()} <span className="text-[10px] text-slate-300 ml-0.5">{curr}</span>
-                        </span>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 opacity-60">
-                          {stats.balanceLabel}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-5">
-                      <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-all transform group-hover:translate-x-0 translate-x-4">
-                        <button 
-                          onClick={() => setShowPaymentModal(s)}
-                          className="flex items-center gap-1 px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl text-[10px] font-black hover:bg-emerald-600 hover:text-white transition-all shadow-sm"
-                        >
-                          <DollarSign size={14}/>
-                          {lang === 'ar' ? 'سداد' : 'Pay'}
-                        </button>
-                        <button 
-                          onClick={() => setSelectedSupplierForStatement(s)}
-                          className="flex items-center gap-1 px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
-                        >
-                          <FileText size={14}/>
-                          {lang === 'ar' ? 'كشف حساب' : 'Statement'}
-                        </button>
-                        <button 
-                          onClick={() => handleDeleteSupplier(s.id)}
-                          className="p-2 text-slate-300 hover:text-rose-500 rounded-xl transition-all"
-                        >
-                          <Trash2 size={16}/>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {suppliers.length === 0 && (
-          <div className="py-24 text-center">
-             <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                <UsersIcon className="text-slate-200" size={40}/>
-             </div>
-             <p className="text-xs text-slate-400 font-black uppercase tracking-widest">No suppliers found</p>
+      {/* SUPPLIERS EXCEL WORKBOOK */}
+      <ErpExcelSheet
+        lang={lang}
+        titleAr="سجل الموردين وحساباتهم (صفحات إكسل)"
+        titleEn="Suppliers Directory & Balances (Excel)"
+        subtitleAr="اضغط مرتين على أي خلية للتعديل الفوري · أضف مورداً من الصف السفلي أو استورد وصدّر ملفات إكسل"
+        subtitleEn="Double-click cells to edit inline · Quick-add at bottom or import/export Excel"
+        fileNamePrefix="suppliers_directory"
+        rows={enrichedSuppliers}
+        onCellSave={handleSupplierCellSave}
+        onImportRows={handleImportSuppliers}
+        toolbarExtra={
+          <button
+            type="button"
+            onClick={() => setShowAdd(!showAdd)}
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-black flex items-center gap-1.5"
+          >
+            <PlusCircle size={14} />
+            {showAdd ? (lang === 'ar' ? 'إغلاق النموذج' : 'Close Form') : (lang === 'ar' ? 'مورد جديد' : 'New Supplier')}
+          </button>
+        }
+        columns={[
+          {
+            id: 'name',
+            headerAr: 'اسم المورد',
+            headerEn: 'Supplier Name',
+            width: 'min-w-[170px]',
+            editable: true,
+            editType: 'text',
+            exportValue: (s) => s.name || '',
+            render: (s) => <span className="font-black text-slate-900">{s.name}</span>,
+          },
+          {
+            id: 'phone',
+            headerAr: 'رقم الهاتف',
+            headerEn: 'Phone',
+            width: 'min-w-[125px]',
+            editable: true,
+            editType: 'text',
+            exportValue: (s) => s.phone || '',
+            render: (s) => <span className="font-mono text-slate-600" dir="ltr">{s.phone || '---'}</span>,
+          },
+          {
+            id: 'address',
+            headerAr: 'العنوان',
+            headerEn: 'Address',
+            width: 'min-w-[160px]',
+            editable: true,
+            editType: 'text',
+            exportValue: (s) => s.address || '',
+            render: (s) => <span className="text-slate-600 text-xs">{s.address || '---'}</span>,
+          },
+          {
+            id: 'openingBalance',
+            headerAr: 'رصيد افتتاحي',
+            headerEn: 'Opening Bal.',
+            align: 'center',
+            editable: true,
+            editType: 'number',
+            getEditValue: (s) => Number(s.openingBalance || 0),
+            sortValue: (s) => Number(s.openingBalance || 0),
+            exportValue: (s) => Number(s.openingBalance || 0),
+            render: (s) => <span className="font-mono text-slate-600">{Number(s.openingBalance || 0).toLocaleString()}</span>,
+          },
+          {
+            id: 'totalPurchased',
+            headerAr: 'إجمالي المشتريات',
+            headerEn: 'Total Purchases',
+            align: 'center',
+            sortValue: (s) => Number(s.totalPurchased || 0),
+            exportValue: (s) => Number(s.totalPurchased || 0),
+            render: (s) => <span className="font-mono font-bold text-amber-700">{Number(s.totalPurchased || 0).toLocaleString()}</span>,
+            footerSummary: (list) => (
+              <span className="font-mono text-amber-700">
+                {list.reduce((sum, r) => sum + Number(r.totalPurchased || 0), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+          {
+            id: 'totalPaid',
+            headerAr: 'إجمالي المدفوع',
+            headerEn: 'Total Paid',
+            align: 'center',
+            sortValue: (s) => Number(s.totalPaid || 0),
+            exportValue: (s) => Number(s.totalPaid || 0),
+            render: (s) => <span className="font-mono font-bold text-emerald-700">{Number(s.totalPaid || 0).toLocaleString()}</span>,
+            footerSummary: (list) => (
+              <span className="font-mono text-emerald-700">
+                {list.reduce((sum, r) => sum + Number(r.totalPaid || 0), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+          {
+            id: 'balance',
+            headerAr: 'الرصيد الحالي',
+            headerEn: 'Current Balance',
+            align: 'center',
+            sortValue: (s) => Number(s.balance || 0),
+            exportValue: (s) => Number(s.balance || 0),
+            render: (s) => (
+              <span className={`font-mono font-black ${s.balance > 0 ? 'text-rose-600' : s.balance < 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                {Math.abs(Number(s.balance || 0)).toLocaleString()} {curr}
+              </span>
+            ),
+            footerSummary: (list) => (
+              <span className="font-mono text-rose-700">
+                {list.reduce((sum, r) => sum + Number(r.balance || 0), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+          {
+            id: 'balanceStatus',
+            headerAr: 'الحالة',
+            headerEn: 'Status',
+            align: 'center',
+            width: 'min-w-[110px]',
+            exportValue: (s) => s.balanceLabel,
+            render: (s) => (
+              <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                s.balance > 0 ? 'bg-rose-100 text-rose-700' : s.balance < 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'
+              }`}>
+                {s.balanceLabel}
+              </span>
+            ),
+          },
+        ]}
+        sheets={[
+          { id: 'all', labelAr: 'جميع الموردين', labelEn: 'All Suppliers', filter: () => true },
+          { id: 'credit', labelAr: 'دائن (لهم رصيد)', labelEn: 'Credit (Owed)', filter: (s) => Number(s.balance || 0) > 0 },
+          { id: 'debit', labelAr: 'مدين (عليهم رصيد)', labelEn: 'Debit', filter: (s) => Number(s.balance || 0) < 0 },
+          { id: 'settled', labelAr: 'أرصدة متزنة', labelEn: 'Settled', filter: (s) => Number(s.balance || 0) === 0 },
+        ]}
+        quickAddRow={
+          <tr className="bg-emerald-50/60 border-t-2 border-emerald-200">
+            <td className="py-2 px-1 text-center font-black text-[#107c41] border-x border-slate-300 sticky right-0 rtl:right-0 ltr:left-0 bg-emerald-100">+</td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                value={quickName}
+                onChange={(e) => setQuickName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickAddSupplier()}
+                placeholder={lang === 'ar' ? '+ اسم مورد جديد...' : '+ New supplier name...'}
+                className="w-full px-2 py-1.5 bg-white border border-emerald-300 rounded text-xs font-bold outline-none"
+              />
+            </td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                value={quickPhone}
+                onChange={(e) => setQuickPhone(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickAddSupplier()}
+                placeholder="01xxxxxxxxx"
+                className="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded text-xs font-mono outline-none"
+              />
+            </td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                value={quickAddress}
+                onChange={(e) => setQuickAddress(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickAddSupplier()}
+                placeholder={lang === 'ar' ? 'العنوان...' : 'Address...'}
+                className="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded text-xs outline-none"
+              />
+            </td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                type="number"
+                value={quickOpening}
+                onChange={(e) => setQuickOpening(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickAddSupplier()}
+                className="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded text-xs font-mono text-center outline-none"
+              />
+            </td>
+            <td colSpan={4} className="p-1.5 border-x border-slate-200 text-slate-400 text-[11px] font-bold text-center">
+              {lang === 'ar' ? 'أدخل بيانات المورد واضغط إضافة سريعة' : 'Enter supplier details and click Quick Add'}
+            </td>
+            <td className="p-1.5 border-x border-slate-200 text-center">
+              <button
+                type="button"
+                disabled={!quickName.trim()}
+                onClick={handleQuickAddSupplier}
+                className="px-3 py-1.5 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white text-[11px] font-black disabled:opacity-40"
+              >
+                {lang === 'ar' ? '+ إضافة' : '+ Add'}
+              </button>
+            </td>
+          </tr>
+        }
+        actionsWidth="min-w-[200px]"
+        renderActions={(s) => (
+          <div className="flex items-center justify-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShowPaymentModal(s)}
+              className="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors"
+            >
+              <DollarSign size={12}/>
+              {lang === 'ar' ? 'سداد' : 'Pay'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedSupplierForStatement(s)}
+              className="px-2.5 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors"
+            >
+              <FileText size={12}/>
+              {lang === 'ar' ? 'كشف' : 'Stmt'}
+            </button>
+            {confirmDeleteId !== s.id ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(s.id)}
+                className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg"
+                title={lang === 'ar' ? 'حذف المورد' : 'Delete'}
+              >
+                <Trash2 size={13}/>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleDeleteSupplier(s.id)}
+                className="px-2 py-1.5 bg-rose-600 text-white rounded-lg text-[10px] font-black"
+              >
+                {lang === 'ar' ? 'تأكيد' : 'Yes'}
+              </button>
+            )}
           </div>
         )}
-      </Card>
+        emptyTextAr="لا يوجد موردون مسجلون حالياً"
+        emptyTextEn="No suppliers found"
+      />
 
       {/* SUPPLIER STATEMENT MODAL */}
       {selectedSupplierForStatement && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 overflow-y-auto">
-          <Card className="w-full max-w-4xl bg-white shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <Card className="w-full max-w-4xl bg-white shadow-2xl animate-in zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
             <div className="p-4 border-b flex justify-between items-center shrink-0">
                <h3 className="font-black text-slate-800 flex items-center gap-2 uppercase tracking-tight">
                   <FileText className="text-indigo-600" size={20}/>
@@ -5445,15 +7436,15 @@ const SuppliersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
                </h3>
                <button 
                  onClick={() => setSelectedSupplierForStatement(null)}
-                 className="p-2 hover:bg-slate-100 rounded-full transition-all text-slate-400"
+                 className="min-w-[40px] min-h-[40px] p-2 hover:bg-slate-100 rounded-full transition-all text-slate-400 flex items-center justify-center"
                >
                   <X size={20}/>
                </button>
             </div>
             
-            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
                {/* Summary Stats */}
-               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
                      <p className="text-[9px] font-black text-slate-400 uppercase mb-1">{lang === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Bal'}</p>
                      <p className="text-sm font-black text-slate-800">
@@ -5489,8 +7480,8 @@ const SuppliersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
                {/* Transaction History Table */}
                <div className="space-y-3">
                   <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest">{lang === 'ar' ? 'سجل العمليات' : 'Transaction History'}</h4>
-                  <div className="border rounded-xl overflow-hidden">
-                    <table className="w-full text-xs text-right">
+                  <div className="border rounded-xl overflow-x-auto">
+                    <table className="w-full text-xs text-start">
                       <thead className="bg-slate-50 text-slate-400 uppercase font-black">
                         <tr>
                           <th className="p-3">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
@@ -5634,10 +7625,14 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
   const [showPaymentModal, setShowPaymentModal] = useState<any>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
+  const [customerFeedback, setCustomerFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [customerToDelete, setCustomerToDelete] = useState<any>(null);
 
   useEffect(() => {
     const unsubCustomers = onSnapshot(collection(db, "customers"), (snapshot) => {
       setCustomers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "customers");
     });
     const unsubSales = onSnapshot(collection(db, "sales"), (snapshot) => {
       setSales(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
@@ -5648,9 +7643,9 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
     return () => { unsubCustomers(); unsubSales(); unsubPayments(); };
   }, []);
 
-  const getCustomerStats = (customer: any) => {
+  const getCustomerStats = useCallback((customer: any) => {
     const custSales = sales.filter(s => s.customerName === customer.name);
-    const custPayments = customerPayments.filter(p => p.customerName === customer.name);
+    const custPayments = customerPayments.filter(p => p.customerName === customer.name || p.customerId === customer.id);
     
     const totalSales = custSales.reduce((sum, s) => sum + (s.total || s.amount || 0), 0);
     const totalPaidInSales = custSales.reduce((sum, s) => sum + (s.paidAmount || 0), 0);
@@ -5667,17 +7662,23 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
       balance,
       balanceLabel: balance > 0 ? (lang === 'ar' ? 'مدين' : 'Debit') : (lang === 'ar' ? 'دائن' : 'Credit')
     };
-  };
+  }, [sales, customerPayments, lang]);
 
   const handleAddCustomer = async () => {
-    if (!newCustomerName) return;
+    if (!newCustomerName.trim()) {
+      setCustomerFeedback({
+        type: 'error',
+        message: lang === 'ar' ? 'برجاء إدخال اسم العميل' : 'Please enter customer name'
+      });
+      return;
+    }
     const customerData = {
-      name: newCustomerName,
-      phone: newCustomerPhone,
-      country: newCustomerCountry,
-      province: newCustomerProvince,
-      city: newCustomerCity,
-      street: newCustomerStreet,
+      name: newCustomerName.trim().slice(0, 100),
+      phone: newCustomerPhone.trim().slice(0, 30),
+      country: (newCustomerCountry.trim() || "Egypt").slice(0, 100),
+      province: newCustomerProvince.trim().slice(0, 100),
+      city: newCustomerCity.trim().slice(0, 100),
+      street: newCustomerStreet.trim().slice(0, 200),
       openingBalance: parseFloat(openingBalance) || 0,
       balanceType,
       updatedAt: serverTimestamp()
@@ -5685,16 +7686,104 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
     try {
       if (editingId) {
         await updateDoc(doc(db, "customers", editingId), customerData);
-        alert(lang === 'ar' ? "تم التحديث" : "Updated");
+        setCustomerFeedback({
+          type: 'success',
+          message: lang === 'ar' ? `تم تحديث بيانات العميل "${customerData.name}" بنجاح` : `Updated "${customerData.name}" successfully`
+        });
       } else {
         await addDoc(collection(db, "customers"), { ...customerData, createdAt: serverTimestamp() });
-        alert(lang === 'ar' ? "تم الإضافة" : "Added");
+        setCustomerFeedback({
+          type: 'success',
+          message: lang === 'ar' ? `تمت إضافة العميل "${customerData.name}" بنجاح` : `Added "${customerData.name}" successfully`
+        });
       }
       resetForm();
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "customers");
     }
   };
+
+  const handleUpdateCustomerCell = useCallback(async (customerId: string, field: string, value: any) => {
+    try {
+      await updateDoc(doc(db, "customers", customerId), {
+        [field]: value,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `customers/${customerId}`);
+      throw err;
+    }
+  }, []);
+
+  const handleQuickAddCustomerRow = useCallback(async (row: {
+    name: string;
+    phone: string;
+    country: string;
+    province: string;
+    city: string;
+    street: string;
+    openingBalance: number;
+    balanceType: 'debit' | 'credit';
+  }) => {
+    try {
+      await addDoc(collection(db, "customers"), {
+        name: row.name.trim().slice(0, 100),
+        phone: row.phone.trim().slice(0, 30),
+        country: (row.country.trim() || "Egypt").slice(0, 100),
+        province: row.province.trim().slice(0, 100),
+        city: row.city.trim().slice(0, 100),
+        street: row.street.trim().slice(0, 200),
+        openingBalance: Number(row.openingBalance) || 0,
+        balanceType: row.balanceType === 'credit' ? 'credit' : 'debit',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, "customers");
+      throw err;
+    }
+  }, []);
+
+  const handleBulkImportCustomers = useCallback(async (rows: Array<{
+    name: string;
+    phone: string;
+    country: string;
+    province: string;
+    city: string;
+    street: string;
+    openingBalance: number;
+    balanceType: 'debit' | 'credit';
+  }>) => {
+    let added = 0;
+    try {
+      const chunkSize = 400;
+      for (let i = 0; i < rows.length; i += chunkSize) {
+        const chunk = rows.slice(i, i + chunkSize);
+        const batch = writeBatch(db);
+        for (const r of chunk) {
+          const ref = doc(collection(db, "customers"));
+          batch.set(ref, {
+            name: r.name.trim().slice(0, 100),
+            phone: r.phone.trim().slice(0, 30),
+            country: (r.country.trim() || "Egypt").slice(0, 100),
+            province: r.province.trim().slice(0, 100),
+            city: r.city.trim().slice(0, 100),
+            street: r.street.trim().slice(0, 200),
+            openingBalance: Number(r.openingBalance) || 0,
+            balanceType: r.balanceType === 'credit' ? 'credit' : 'debit',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          added++;
+        }
+        await batch.commit();
+      }
+      return added;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "customers");
+      throw err;
+    }
+  }, []);
 
   const resetForm = () => {
     setNewCustomerName("");
@@ -5711,7 +7800,7 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
 
   const handleEditClick = (c: any) => {
     setEditingId(c.id);
-    setNewCustomerName(c.name);
+    setNewCustomerName(c.name || "");
     setNewCustomerPhone(c.phone || "");
     setNewCustomerCountry(c.country || "Egypt");
     setNewCustomerProvince(c.province || "");
@@ -5722,12 +7811,18 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
     setShowAdd(true);
   };
 
-  const handleDeleteCustomer = async (id: string) => {
-    if (!window.confirm(lang === 'ar' ? 'حذف؟' : 'Delete?')) return;
+  const confirmDeleteCustomer = async () => {
+    if (!customerToDelete) return;
+    const target = customerToDelete;
+    setCustomerToDelete(null);
     try {
-      await deleteDoc(doc(db, "customers", id));
+      await deleteDoc(doc(db, "customers", target.id));
+      setCustomerFeedback({
+        type: 'success',
+        message: lang === 'ar' ? `تم حذف العميل "${target.name}" بنجاح` : `Deleted customer "${target.name}"`
+      });
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, "customers/" + id);
+      handleFirestoreError(err, OperationType.DELETE, "customers/" + target.id);
     }
   };
 
@@ -5738,29 +7833,26 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
         customerId: showPaymentModal.id,
         customerName: showPaymentModal.name,
         amount: parseFloat(paymentAmount) || 0,
-        note: paymentNote,
+        date: new Date().toISOString().split('T')[0],
+        paymentMethod: 'cash',
+        note: paymentNote.trim(),
         createdAt: serverTimestamp()
       });
+      const paidForName = showPaymentModal.name;
+      const paidValStr = Number(paymentAmount).toLocaleString();
       setShowPaymentModal(null);
       setPaymentAmount("");
       setPaymentNote("");
-      alert(lang === 'ar' ? "تم التحصيل" : "Collected");
+      setCustomerFeedback({
+        type: 'success',
+        message: lang === 'ar'
+          ? `تم تسجيل تحصيل ${paidValStr} ${curr} من العميل "${paidForName}" بنجاح`
+          : `Recorded payment of ${paidValStr} ${curr} from "${paidForName}"`
+      });
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "customerPayments");
     }
   };
-
-  const handleSendInvoice = (c: any) => {
-    const stats = getCustomerStats(c);
-    const text = lang === 'ar' 
-      ? `مرحباً ${c.name}, رصيدكم الحالي هو ${Math.abs(stats.balance)} ${curr} (${stats.balanceLabel})`
-      : `Hello ${c.name}, your current balance is ${Math.abs(stats.balance)} ${curr} (${stats.balanceLabel})`;
-    window.open(`https://wa.me/${c.phone}?text=${encodeURIComponent(text)}`);
-  };
-
-  const filteredCustomers = customers.filter(c => 
-    c.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -5943,9 +8035,39 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
             </div>
          </Card>
        )}
+
+      {customerFeedback && (
+        <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 ${customerFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+          <span className="flex items-center gap-2">
+            {customerFeedback.type === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+            {customerFeedback.message}
+          </span>
+          <button type="button" onClick={() => setCustomerFeedback(null)} className="opacity-60 hover:opacity-100">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* EXCEL WORKBOOK SHEETS VIEW FOR CUSTOMERS */}
+      <CustomersExcelSheet
+        customers={customers}
+        lang={lang}
+        currency={curr}
+        getCustomerStats={getCustomerStats}
+        onUpdateCustomerCell={handleUpdateCustomerCell}
+        onQuickAddRow={handleQuickAddCustomerRow}
+        onBulkImport={handleBulkImportCustomers}
+        onOpenStatement={(c) => setSelectedCustomerForStatement(c)}
+        onOpenPayment={(c) => setShowPaymentModal(c)}
+        onOpenFullEdit={handleEditClick}
+        onRequestDelete={(c) => setCustomerToDelete(c)}
+        searchTerm={searchTerm}
+        onSearchTermChange={setSearchTerm}
+      />
+
         {selectedCustomerForStatement && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 overflow-y-auto">
-          <Card className="w-full max-w-4xl bg-white shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <Card className="w-full max-w-4xl bg-white shadow-2xl animate-in zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
             <div className="p-4 border-b flex justify-between items-center shrink-0">
                <h3 className="font-black text-slate-800 flex items-center gap-2 uppercase tracking-tight">
                   <FileText className="text-indigo-600" size={20}/>
@@ -5953,15 +8075,15 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
                </h3>
                <button 
                  onClick={() => setSelectedCustomerForStatement(null)}
-                 className="p-2 hover:bg-slate-100 rounded-full transition-all text-slate-400"
+                 className="min-w-[40px] min-h-[40px] p-2 hover:bg-slate-100 rounded-full transition-all text-slate-400 flex items-center justify-center"
                >
                   <X size={20}/>
                </button>
             </div>
             
-            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
                {/* Summary Stats */}
-               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
                      <p className="text-[9px] font-black text-slate-400 uppercase mb-1">{lang === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Bal'}</p>
                      <p className="text-sm font-black text-slate-800">
@@ -5997,8 +8119,8 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
                {/* Transaction History Table */}
                <div className="space-y-3">
                   <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest">{lang === 'ar' ? 'سجل العمليات' : 'Transaction History'}</h4>
-                  <div className="border rounded-xl overflow-hidden">
-                    <table className="w-full text-xs text-right">
+                  <div className="border rounded-xl overflow-x-auto">
+                    <table className="w-full text-xs text-start">
                       <thead className="bg-slate-50 text-slate-400 uppercase font-black">
                         <tr>
                           <th className="p-3">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
@@ -6128,6 +8250,45 @@ const CustomersView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
           </Card>
         </div>
       )}
+
+      {/* DELETE CUSTOMER CONFIRM MODAL */}
+      {customerToDelete && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-center justify-center p-4">
+          <Card className="w-full max-w-md bg-white shadow-2xl p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 size={22} />
+              </div>
+              <div>
+                <h4 className="font-black text-slate-900 text-base">
+                  {lang === 'ar' ? 'تأكيد حذف العميل' : 'Confirm Delete Customer'}
+                </h4>
+                <p className="text-xs text-slate-500 font-bold mt-0.5">
+                  {lang === 'ar'
+                    ? `هل أنت متأكد من حذف العميل "${customerToDelete.name}"؟`
+                    : `Are you sure you want to delete "${customerToDelete.name}"?`}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCustomerToDelete(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black"
+              >
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteCustomer}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-md"
+              >
+                {lang === 'ar' ? 'تأكيد الحذف' : 'Delete'}
+              </button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 });
@@ -6138,6 +8299,7 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
   const [purchases, setPurchases] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [safes, setSafes] = useState<any[]>([]);
   const [selectedSafeId, setSelectedSafeId] = useState<string>("");
@@ -6145,9 +8307,91 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
   const [productSearch, setProductSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [originalEditingItems, setOriginalEditingItems] = useState<any[]>([]);
+  const [purchaseFeedback, setPurchaseFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [savingQuickCustomer, setSavingQuickCustomer] = useState<boolean>(false);
+  const [purchaseSearch, setPurchaseSearch] = useState("");
+  const [purchaseStartDate, setPurchaseStartDate] = useState("");
+  const [purchaseEndDate, setPurchaseEndDate] = useState("");
+  const [purchaseConfirmDeleteId, setPurchaseConfirmDeleteId] = useState<string | null>(null);
+  const [isMaximized, setIsMaximized] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('purchases_sound_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const playItemSound = useCallback((kind: 'add' | 'step' = 'add') => {
+    if (!soundEnabled) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      if (kind === 'add') {
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.065);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } else {
+        osc.frequency.setValueAtTime(660, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+    } catch {
+      // Ignore audio errors on restricted environments
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('purchases_sound_enabled', String(soundEnabled));
+    } catch {
+      // ignore storage errors
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!isMaximized) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMaximized(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isMaximized]);
 
   // Form fields
   const [supplier, setSupplier] = useState("");
+  const [supplierPhone, setSupplierPhone] = useState("");
+  const [linkedCustomerName, setLinkedCustomerName] = useState("");
+  const [linkedCustomerPhone, setLinkedCustomerPhone] = useState("");
   const [selectedItems, setSelectedItems] = useState<any[]>([]);
   const [taxRate, setTaxRate] = useState<string>("0");
   const [discount, setDiscount] = useState<string>("0");
@@ -6175,6 +8419,10 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
       setSuppliers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (error) => handleFirestoreError(error, OperationType.GET, "suppliers"));
 
+    const unsubCust = onSnapshot(collection(db, "customers"), (snapshot) => {
+      setCustomers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
     const unsubCats = onSnapshot(collection(db, "categories"), (snapshot) => {
       setCategories(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     });
@@ -6183,7 +8431,7 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
       setSafes(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     });
 
-    return () => { unsubscribe(); unsubProd(); unsubSupp(); unsubCats(); unsubSafes(); };
+    return () => { unsubscribe(); unsubProd(); unsubSupp(); unsubCust(); unsubCats(); unsubSafes(); };
   }, []);
 
   const calculateSubtotal = () => selectedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -6193,65 +8441,216 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
     return withTax - discountVal;
   };
 
-  const handleAddItem = (productId: string) => {
+  const [productQtyInputs, setProductQtyInputs] = useState<Record<string, string>>({});
+  const [cartQtyDrafts, setCartQtyDrafts] = useState<Record<string, string>>({});
+
+  const handleAddItem = (productId: string, qtyToAdd: number = 1) => {
     const prod = products.find(p => p.id === productId);
     if (!prod) return;
-    const existing = selectedItems.find(item => item.productId === productId);
-    if (existing) {
-      setSelectedItems(selectedItems.map(item => 
-        item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item
-      ));
-    } else {
-      setSelectedItems([...selectedItems, { productId, name: prod.name, price: prod.purchasePrice || 0, quantity: 1 }]);
-    }
+    const validQty = Math.max(0.01, Number(qtyToAdd) || 1);
+    playItemSound('add');
+    setSelectedItems(prev => {
+      const existing = prev.find(item => item.productId === productId);
+      if (existing) {
+        return prev.map(item =>
+          item.productId === productId ? { ...item, quantity: Number((Number(item.quantity || 0) + validQty).toFixed(4)) } : item
+        );
+      }
+      return [...prev, { productId, name: prod.name, price: prod.purchasePrice || 0, quantity: validQty }];
+    });
+    setCartQtyDrafts(prev => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+    setProductQtyInputs(prev => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  };
+
+  const handleUpdateItemQty = (productId: string, newQty: number) => {
+    const validQty = Math.max(0.01, Number(newQty) || 1);
+    setSelectedItems(prev => prev.map(i => i.productId === productId ? { ...i, quantity: validQty } : i));
+    setCartQtyDrafts(prev => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
   };
 
   const handleRemoveItem = (productId: string) => {
     setSelectedItems(selectedItems.filter(item => item.productId !== productId));
+    setCartQtyDrafts(prev => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  };
+
+  const handleEditPurchase = (purchase: any) => {
+    const clonedItems = (purchase.items || []).map((i: any) => ({ ...i }));
+    const matchedSupp = suppliers.find(s => s.name?.trim().toLowerCase() === (purchase.supplierName || "").trim().toLowerCase());
+    setEditingId(purchase.id);
+    setOriginalEditingItems(clonedItems);
+    setSupplier(purchase.supplierName || "");
+    setSupplierPhone(purchase.supplierPhone || matchedSupp?.phone || "");
+    setLinkedCustomerName(purchase.customerName || "");
+    setLinkedCustomerPhone(purchase.customerPhone || "");
+    setSelectedItems(clonedItems);
+    setTaxRate((purchase.taxRate ?? 0).toString());
+    setDiscount((purchase.discount ?? 0).toString());
+    setPaidAmount((purchase.paidAmount ?? 0).toString());
+    setSelectedSafeId(purchase.safeId || "");
+    setStatus(purchase.status === 'returned' ? 'returned' : 'received');
+    setShowForm(true);
+    setPurchaseFeedback({
+      type: 'success',
+      message: lang === 'ar' ? `جاري تعديل فاتورة المشتريات ${purchase.orderNo || ""}` : `Editing purchase invoice ${purchase.orderNo || ""}`
+    });
   };
 
   const resetForm = () => {
     setEditingId(null);
+    setOriginalEditingItems([]);
     setSupplier("");
+    setSupplierPhone("");
+    setLinkedCustomerName("");
+    setLinkedCustomerPhone("");
     setSelectedItems([]);
-    setTaxRate("");
-    setDiscount("");
-    setPaidAmount("");
+    setProductQtyInputs({});
+    setCartQtyDrafts({});
+    setTaxRate("0");
+    setDiscount("0");
+    setPaidAmount("0");
     setStatus('received');
     setShowForm(false);
+  };
+
+  const handleQuickAddCustomerInPurchase = async () => {
+    const trimmedName = linkedCustomerName.trim();
+    const trimmedPhone = linkedCustomerPhone.trim().slice(0, 30);
+    if (!trimmedName) {
+      setPurchaseFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "برجاء إدخال اسم العميل أولاً" : "Please enter customer name first"
+      });
+      return;
+    }
+    setSavingQuickCustomer(true);
+    setPurchaseFeedback(null);
+    try {
+      const existing = customers.find(c => c.name?.trim().toLowerCase() === trimmedName.toLowerCase());
+      if (existing) {
+        if (trimmedPhone && existing.phone !== trimmedPhone) {
+          await updateDoc(doc(db, "customers", existing.id), {
+            phone: trimmedPhone,
+            updatedAt: serverTimestamp(),
+          });
+          setPurchaseFeedback({
+            type: 'success',
+            message: lang === 'ar' ? `تم تحديث رقم هاتف العميل "${trimmedName}" في قسم العملاء` : `Updated customer "${trimmedName}" in Customers`
+          });
+        } else {
+          setPurchaseFeedback({
+            type: 'success',
+            message: lang === 'ar' ? `العميل "${trimmedName}" موجود بالفعل في قسم العملاء` : `Customer "${trimmedName}" already exists in Customers`
+          });
+        }
+      } else {
+        await addDoc(collection(db, "customers"), {
+          name: trimmedName.slice(0, 100),
+          phone: trimmedPhone,
+          createdAt: serverTimestamp(),
+        });
+        setPurchaseFeedback({
+          type: 'success',
+          message: lang === 'ar' ? `تمت إضافة العميل "${trimmedName}" إلى قسم العملاء بنجاح` : `Customer "${trimmedName}" added to Customers`
+        });
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "customers");
+    } finally {
+      setSavingQuickCustomer(false);
+    }
   };
 
   const handleDeletePurchase = async (id: string) => {
     if (!window.confirm(lang === 'ar' ? 'هل أنت متأكد من حذف هذه الفاتورة؟' : 'Are you sure you want to delete this invoice?')) return;
     try {
       await deleteDoc(doc(db, "purchases", id));
-      alert(lang === 'ar' ? "تم الحذف بنجاح" : "Deleted successfully");
+      setPurchaseFeedback({
+        type: 'success',
+        message: lang === 'ar' ? "تم حذف فاتورة المشتريات بنجاح" : "Purchase invoice deleted successfully"
+      });
     } catch (err: any) {
       handleFirestoreError(err, OperationType.DELETE, "purchases/" + id);
     }
   };
 
   const handleSavePurchase = async () => {
-    if (!supplier || selectedItems.length === 0) {
-      alert(lang === 'ar' ? "برجاء اختيار مورد وأصناف" : "Please select supplier and items");
+    if (!supplier.trim() || selectedItems.length === 0) {
+      setPurchaseFeedback({
+        type: 'error',
+        message: lang === 'ar' ? "برجاء إدخال اسم المورد واختيار أصناف" : "Please enter supplier name and select items"
+      });
       return;
     }
     
     const total = calculateTotal();
     const remaining = total - paidVal;
+    const trimmedSupplierPhone = supplierPhone.trim().slice(0, 30);
+    const trimmedCustName = linkedCustomerName.trim().slice(0, 100);
+    const trimmedCustPhone = linkedCustomerPhone.trim().slice(0, 30);
     
     try {
-      // AUTO-ADD SUPPLIER IF NEW
-      const supplierExists = suppliers.some(s => s.name.trim().toLowerCase() === supplier.trim().toLowerCase());
-      if (!supplierExists) {
+      // AUTO-ADD OR UPDATE SUPPLIER
+      const existingSupplier = suppliers.find(s => s.name?.trim().toLowerCase() === supplier.trim().toLowerCase());
+      if (!existingSupplier) {
         await addDoc(collection(db, "suppliers"), {
-          name: supplier.trim(),
+          name: supplier.trim().slice(0, 100),
+          phone: trimmedSupplierPhone,
           createdAt: serverTimestamp()
+        });
+      } else if (trimmedSupplierPhone && !existingSupplier.phone) {
+        await updateDoc(doc(db, "suppliers", existingSupplier.id), {
+          phone: trimmedSupplierPhone
         });
       }
 
+      // AUTO-ADD OR UPDATE LINKED CUSTOMER TO CUSTOMERS SECTION IF PROVIDED
+      if (trimmedCustName) {
+        const existingCustomer = customers.find(c => c.name?.trim().toLowerCase() === trimmedCustName.toLowerCase());
+        if (!existingCustomer) {
+          await addDoc(collection(db, "customers"), {
+            name: trimmedCustName,
+            phone: trimmedCustPhone,
+            createdAt: serverTimestamp()
+          });
+        } else if (trimmedCustPhone && !existingCustomer.phone) {
+          await updateDoc(doc(db, "customers", existingCustomer.id), {
+            phone: trimmedCustPhone,
+            updatedAt: serverTimestamp()
+          });
+        }
+      }
+
+      const existingPurchaseSnap = editingId ? await getDoc(doc(db, "purchases", editingId)) : null;
+      const orderNo = editingId
+        ? (existingPurchaseSnap?.data()?.orderNo || `PUR-${Date.now().toString().slice(-6)}`)
+        : `PUR-${Date.now().toString().slice(-6)}`;
+
       const purchaseData = {
-        supplierName: supplier,
+        orderNo,
+        supplierName: supplier.trim(),
+        supplierPhone: trimmedSupplierPhone,
+        customerName: trimmedCustName,
+        customerPhone: trimmedCustPhone,
         items: selectedItems,
         subtotal: calculateSubtotal() || 0,
         taxRate: taxVal || 0,
@@ -6268,11 +8667,29 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
 
       if (editingId) {
         await updateDoc(doc(db, "purchases", editingId), purchaseData);
+        // Reconcile stock deltas on edit
+        const origMap = new Map<string, number>();
+        for (const it of originalEditingItems) {
+          if (it.productId) origMap.set(it.productId, (origMap.get(it.productId) || 0) + Number(it.quantity || 0));
+        }
+        const newMap = new Map<string, number>();
+        for (const it of selectedItems) {
+          if (it.productId) newMap.set(it.productId, (newMap.get(it.productId) || 0) + Number(it.quantity || 0));
+        }
+        const allIds = new Set<string>([...origMap.keys(), ...newMap.keys()]);
+        for (const prodId of allIds) {
+          const delta = (newMap.get(prodId) || 0) - (origMap.get(prodId) || 0);
+          if (delta !== 0) {
+            const prodRef = doc(db, "products", prodId);
+            const snap = await getDoc(prodRef);
+            if (snap.exists()) {
+              await updateDoc(prodRef, { quantity: increment(delta) });
+            }
+          }
+        }
       } else {
-        const orderNo = `PUR-${Date.now().toString().slice(-6)}`;
         await addDoc(collection(db, "purchases"), { 
           ...purchaseData,
-          orderNo, 
           createdAt: serverTimestamp() 
         });
 
@@ -6282,13 +8699,18 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
           const prodDoc = products.find(p => p.id === item.productId);
           if (prodDoc) {
             await updateDoc(prodRef, {
-              quantity: (prodDoc.quantity || 0) + item.quantity
+              quantity: increment(item.quantity)
             });
           }
         }
       }
       resetForm();
-      alert(lang === 'ar' ? "تم حفظ فاتورة المشتريات بنجاح" : "Purchase invoice saved successfully");
+      setPurchaseFeedback({
+        type: 'success',
+        message: editingId
+          ? (lang === 'ar' ? `تم تحديث فاتورة المشتريات ${orderNo} بنجاح` : `Purchase invoice ${orderNo} updated successfully`)
+          : (lang === 'ar' ? `تم حفظ فاتورة المشتريات ${orderNo} بنجاح` : `Purchase invoice ${orderNo} saved successfully`)
+      });
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "purchases");
     }
@@ -6340,271 +8762,708 @@ const PurchasesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: 
   };
 
   return (
-    <Card className="p-4 border-2 border-slate-100">
-      <div className="flex justify-between items-center mb-4">
+    <Card className={isMaximized
+      ? "fixed inset-0 z-[90] w-screen h-[100dvh] rounded-none border-0 bg-slate-50 overflow-y-auto p-3 sm:p-5 m-0 shadow-none"
+      : "p-4 border-2 border-slate-100"
+    }>
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
         <h3 className="font-bold text-lg flex items-center gap-2 text-amber-700">
           <ShoppingCart size={20}/> {t.purchases}
         </h3>
-        <button 
-          onClick={() => {
-            if (showForm) resetForm();
-            else setShowForm(true);
-          }}
-          className="bg-amber-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex items-center gap-2 hover:bg-amber-700 transition-all shadow-md active:scale-95"
-        >
-          {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (
-            <> <ShoppingCart size={16}/> {t.newOrder} </>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSoundEnabled(prev => !prev)}
+            title={soundEnabled
+              ? (lang === 'ar' ? 'كتم صوت اختيار الصنف' : 'Mute item selection sound')
+              : (lang === 'ar' ? 'تشغيل صوت اختيار الصنف' : 'Enable item selection sound')}
+            className={`px-3 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 border transition-all whitespace-nowrap active:scale-95 ${
+              soundEnabled
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+            }`}
+          >
+            {soundEnabled ? <Volume2 size={16}/> : <VolumeX size={16}/>}
+            <span className="hidden sm:inline">
+              {soundEnabled
+                ? (lang === 'ar' ? 'الصوت مفعّل' : 'Sound On')
+                : (lang === 'ar' ? 'الصوت مكتوم' : 'Muted')}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsMaximized(prev => !prev)}
+            title={isMaximized
+              ? (lang === 'ar' ? 'تصغير شاشة المشتريات (Esc)' : 'Restore Purchases View (Esc)')
+              : (lang === 'ar' ? 'تكبير شاشة المشتريات' : 'Maximize Purchases View')}
+            className={`px-3 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 border transition-all whitespace-nowrap active:scale-95 ${
+              isMaximized
+                ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            {isMaximized ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
+            <span>
+              {isMaximized
+                ? (lang === 'ar' ? 'تصغير الشاشة' : 'Restore')
+                : (lang === 'ar' ? 'تكبير الشاشة' : 'Maximize')}
+            </span>
+          </button>
+          <button 
+            onClick={() => {
+              if (showForm) resetForm();
+              else setShowForm(true);
+            }}
+            className="bg-amber-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex items-center gap-2 hover:bg-amber-700 transition-all shadow-md active:scale-95 whitespace-nowrap"
+          >
+            {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (
+              <> <ShoppingCart size={16}/> {t.newOrder} </>
+            )}
+          </button>
+        </div>
       </div>
 
-      {showForm && (
-        <Card className="p-6 mb-6 bg-white border-2 border-amber-100 shadow-xl animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="flex-1 flex overflow-hidden">
-            {/* LEFT SIDEBAR: CATEGORIES */}
-            <div className="w-28 md:w-36 bg-gray-50 border-r flex flex-col overflow-y-auto scrollbar-hide py-4 space-y-3 p-3 shrink-0">
-              <button 
-                onClick={() => setSelectedCategory("all")}
-                className={`p-4 rounded-2xl text-center transition-all ${selectedCategory === 'all' ? 'bg-amber-600 text-white shadow-lg scale-105' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100 shadow-sm'}`}
-              >
-                <div className="text-[11px] font-black uppercase tracking-wider">{lang === 'ar' ? 'الكل' : 'All'}</div>
-              </button>
-              {categories.map(cat => (
-                <button 
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.name)}
-                  className={`p-4 rounded-2xl text-center transition-all ${selectedCategory === cat.name ? 'bg-amber-600 text-white shadow-lg scale-105' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100 shadow-sm'}`}
-                >
-                  <div className="text-[11px] font-black uppercase tracking-wider truncate">{cat.name}</div>
-                </button>
-              ))}
-            </div>
+      {purchaseFeedback && (
+        <div className={`mb-4 p-3.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 ${purchaseFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+          <div className="flex items-center gap-2">
+            {purchaseFeedback.type === 'success' ? <CheckCircle2 size={16}/> : <AlertTriangle size={16}/>}
+            <span>{purchaseFeedback.message}</span>
+          </div>
+          <button type="button" onClick={() => setPurchaseFeedback(null)} className="opacity-60 hover:opacity-100">
+            <X size={14}/>
+          </button>
+        </div>
+      )}
 
-            {/* MIDDLE: PRODUCT GRID */}
-            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-slate-50">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
+      {showForm && (
+        <Card className={`mb-4 bg-white border border-amber-200 shadow-sm animate-in fade-in slide-in-from-top-4 duration-300 ${isMaximized ? 'p-2.5 sm:p-3' : 'p-2.5 sm:p-4'}`}>
+          {/* TOP HORIZONTAL SPLIT: CATEGORIES + PRODUCTS (RIGHT in RTL) | ENLARGED ITEMS CART (LEFT in RTL) */}
+          <div className="flex flex-col lg:flex-row gap-2.5 items-stretch mb-3">
+            {/* COMPACT CATEGORIES + PRODUCTS PANEL (Start side = Right in Arabic RTL) */}
+            <div className="flex-1 min-w-0 flex flex-col md:flex-row rounded-xl border border-slate-200 bg-white overflow-hidden">
+              {/* COMPACT CATEGORIES RAIL */}
+              <div className="w-full md:w-24 lg:w-[104px] bg-slate-50 border-b md:border-b-0 md:border-e border-slate-200 flex md:flex-col overflow-x-auto md:overflow-y-auto scrollbar-hide p-1.5 gap-1 shrink-0 md:max-h-[430px]">
+                <button 
+                  type="button"
+                  onClick={() => setSelectedCategory("all")}
+                  className={`px-2 py-1.5 rounded-lg text-center transition-all shrink-0 whitespace-nowrap ${selectedCategory === 'all' ? 'bg-amber-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}`}
+                >
+                  <div className="text-[10px] font-black">{lang === 'ar' ? 'الكل' : 'All'}</div>
+                </button>
+                {categories.map(cat => (
+                  <button 
+                    type="button"
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.name)}
+                    className={`px-2 py-1.5 rounded-lg text-center transition-all shrink-0 whitespace-nowrap ${selectedCategory === cat.name ? 'bg-amber-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}`}
+                  >
+                    <div className="text-[10px] font-black truncate max-w-[84px]">{cat.name}</div>
+                  </button>
+                ))}
+              </div>
+
+              {/* COMPACT PRODUCTS SEARCH & LIST */}
+              <div className="flex-1 min-w-0 p-2 flex flex-col gap-1.5 bg-slate-50/50">
+                <div className="relative">
+                  <Search size={13} className="absolute top-1/2 -translate-y-1/2 start-2.5 text-slate-400 pointer-events-none" />
                   <input 
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    className="w-full p-3 border-2 border-slate-100 rounded-xl text-sm bg-slate-50 focus:ring-4 focus:ring-amber-100 outline-none"
-                    placeholder={lang === 'ar' ? "ابحث بالاسم" : "Search by name"}
+                    className="w-full ps-8 pe-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:ring-2 focus:ring-amber-200 focus:border-amber-500 outline-none"
+                    placeholder={lang === 'ar' ? "ابحث باسم الصنف أو الباركود..." : "Search by name or barcode..."}
                   />
-                  <div className="bg-white rounded-xl shadow-sm border overflow-hidden max-h-96 overflow-y-auto">
-                    <table className="w-full text-sm text-right">
-                        <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-xs">
-                          <tr><th className="p-2">{lang === 'ar' ? 'المنتج' : 'Product'}</th><th className="p-2">{lang === 'ar' ? 'السعر' : 'Price'}</th><th className="p-2"></th></tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {products
-                              .filter(p => (selectedCategory === 'all' || p.category === selectedCategory) && 
-                                           (p.name.toLowerCase().includes(productSearch.toLowerCase())))
-                              .map(p => (
-                                <tr key={p.id} className="hover:bg-slate-50">
-                                    <td className="p-2 font-black">{p.name}</td>
-                                    <td className="p-2 font-bold text-amber-600">{p.purchasePrice || 0} {curr}</td>
-                                    <td className="p-2"><button onClick={() => handleAddItem(p.id)} className="bg-amber-100 text-amber-700 px-3 py-1 rounded-lg text-xs font-black">{lang === 'ar' ? 'إضافة' : 'Add'}</button></td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                </div>
+                <div className={`bg-white rounded-lg border border-slate-200 overflow-x-auto overflow-y-auto ${isMaximized ? 'max-h-[400px] lg:max-h-[calc(100dvh-250px)]' : 'max-h-[340px]'}`}>
+                  <table className="w-full text-xs text-start">
+                    <thead className="bg-slate-50 text-slate-500 font-bold text-[10px] sticky top-0 z-10 border-b border-slate-200">
+                      <tr>
+                        <th className="px-2 py-1.5 text-start">{lang === 'ar' ? 'الصنف' : 'Product'}</th>
+                        <th className="px-1.5 py-1.5 text-center whitespace-nowrap">{lang === 'ar' ? 'المخزون' : 'Stock'}</th>
+                        <th className="px-1.5 py-1.5 text-end whitespace-nowrap">{lang === 'ar' ? 'السعر' : 'Price'}</th>
+                        <th className="px-1.5 py-1.5 text-center whitespace-nowrap w-28">{lang === 'ar' ? 'الكمية / إضافة' : 'Qty / Add'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {products
+                        .filter(p => {
+                          const matchCat = selectedCategory === 'all' || p.categoryName === selectedCategory || p.category === selectedCategory;
+                          const q = productSearch.trim().toLowerCase();
+                          const matchQ = !q || String(p.name || '').toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q);
+                          return matchCat && matchQ;
+                        })
+                        .map(p => {
+                          const inCart = selectedItems.find(it => it.productId === p.id);
+                          const draftQtyStr = productQtyInputs[p.id] ?? '';
+                          const parsedQty = parseFloat(draftQtyStr);
+                          const qtyToSubmit = !isNaN(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+                          return (
+                            <tr
+                              key={p.id}
+                              onClick={() => handleAddItem(p.id, qtyToSubmit)}
+                              className={`cursor-pointer transition-colors ${inCart ? 'bg-amber-50/70 hover:bg-amber-100/70' : 'hover:bg-slate-50'}`}
+                            >
+                              <td className="px-2 py-1.5 font-black text-slate-800">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate">{p.name}</span>
+                                  {inCart && (
+                                    <span className="px-1 py-0.5 rounded bg-amber-600 text-white text-[9px] font-black tabular-nums shrink-0 leading-none">
+                                      ×{inCart.quantity}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-1.5 py-1.5 text-center font-mono text-[11px] text-slate-500 tabular-nums">
+                                {p.quantity ?? 0}
+                              </td>
+                              <td className="px-1.5 py-1.5 text-end font-bold text-amber-700 font-mono whitespace-nowrap tabular-nums text-[11px]">
+                                {Number(p.purchasePrice || 0).toLocaleString()}
+                              </td>
+                              <td className="px-1.5 py-1 text-end" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-end gap-1">
+                                  <input
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    inputMode="decimal"
+                                    value={draftQtyStr}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setProductQtyInputs(prev => ({ ...prev, [p.id]: val }));
+                                    }}
+                                    onFocus={(e) => e.target.select()}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleAddItem(p.id, qtyToSubmit);
+                                      }
+                                    }}
+                                    placeholder="1"
+                                    aria-label={lang === 'ar' ? `كمية ${p.name}` : `Quantity for ${p.name}`}
+                                    className="w-12 px-1 py-0.5 text-center font-mono text-[11px] font-black bg-white border border-slate-300 rounded outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-200 tabular-nums"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddItem(p.id, qtyToSubmit)}
+                                    className="bg-amber-600 hover:bg-amber-700 text-white px-2 py-1 rounded-md text-[10px] font-black whitespace-nowrap active:scale-95 transition-all"
+                                  >
+                                    + {lang === 'ar' ? 'إضافة' : 'Add'}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* ENLARGED TOP-LEFT ITEMS CART (End side = Left / الشمال in Arabic RTL) */}
+            <div className="order-first lg:order-none w-full lg:w-[440px] xl:w-[500px] 2xl:w-[540px] shrink-0 flex flex-col rounded-2xl border-2 border-amber-200 bg-white overflow-hidden">
+              <div className="bg-amber-50/90 border-b border-amber-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShoppingCart size={17} className="text-amber-700 shrink-0" />
+                  <h4 className="font-black text-sm text-amber-900 whitespace-nowrap">
+                    {lang === 'ar' ? 'سلة الأصناف' : 'Items Cart'}
+                  </h4>
+                  <span className="px-2 py-0.5 rounded-lg bg-amber-600 text-white text-xs font-black tabular-nums">
+                    {selectedItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)}
+                  </span>
+                </div>
+                {selectedItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedItems([])}
+                    className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-black whitespace-nowrap transition-colors"
+                  >
+                    {lang === 'ar' ? 'تفريغ' : 'Clear'}
+                  </button>
+                )}
+              </div>
+
+              {/* CART ITEMS LIST */}
+              <div className={`flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/40 ${isMaximized ? 'max-h-[300px] lg:max-h-[calc(100dvh-370px)]' : 'max-h-[280px] lg:max-h-[340px]'}`}>
+                {selectedItems.length === 0 ? (
+                  <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-center p-4 text-slate-400">
+                    <ShoppingCart size={28} className="opacity-30 mb-1.5" />
+                    <p className="text-xs font-bold">
+                      {lang === 'ar' ? 'اضغط على أي صنف لإضافته إلى السلة' : 'Click any item to add it to the cart'}
+                    </p>
+                  </div>
+                ) : (
+                  selectedItems.map((item) => (
+                    <div key={item.productId} className="flex items-center justify-between gap-2.5 bg-white px-3 py-2.5 rounded-xl border border-slate-200">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-black text-[13px] text-slate-800 truncate">{item.name}</p>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <input 
+                            type="number"
+                            value={item.price}
+                            onChange={(e) => {
+                              const price = parseFloat(e.target.value) || 0;
+                              setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, price } : i));
+                            }}
+                            className="text-xs font-mono font-bold text-amber-700 bg-amber-50/70 border border-amber-200/80 rounded-md px-2 py-1 outline-none focus:border-amber-500 w-20 tabular-nums"
+                          />
+                          <span className="text-[11px] text-slate-400 font-bold whitespace-nowrap">× {item.quantity} =</span>
+                          <span className="text-xs font-mono font-black text-slate-900 tabular-nums whitespace-nowrap">
+                            {(item.price * item.quantity).toLocaleString()} {curr}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 border border-slate-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playItemSound('step');
+                              handleUpdateItemQty(item.productId, Math.max(1, Number(item.quantity || 1) - 1));
+                            }}
+                            className="w-7 h-7 flex items-center justify-center bg-white rounded-md font-black text-slate-700 hover:bg-slate-50 text-sm"
+                          >-</button>
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="any"
+                            inputMode="decimal"
+                            value={item.productId in cartQtyDrafts ? cartQtyDrafts[item.productId] : String(item.quantity)}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setCartQtyDrafts(prev => ({ ...prev, [item.productId]: raw }));
+                              const parsed = parseFloat(raw);
+                              if (!isNaN(parsed) && parsed > 0) {
+                                setSelectedItems(prev => prev.map(i => i.productId === item.productId ? { ...i, quantity: parsed } : i));
+                              }
+                            }}
+                            onFocus={(e) => e.target.select()}
+                            onBlur={() => {
+                              const raw = cartQtyDrafts[item.productId];
+                              if (raw === undefined) return;
+                              const parsed = parseFloat(raw);
+                              if (!isNaN(parsed) && parsed > 0) {
+                                handleUpdateItemQty(item.productId, parsed);
+                              } else {
+                                setCartQtyDrafts(prev => {
+                                  const next = { ...prev };
+                                  delete next[item.productId];
+                                  return next;
+                                });
+                              }
+                            }}
+                            aria-label={lang === 'ar' ? `تعديل كمية ${item.name}` : `Edit quantity for ${item.name}`}
+                            className="w-14 px-1.5 py-1 text-center font-black text-sm bg-white border border-amber-300 rounded-md outline-none focus:border-amber-500 font-mono tabular-nums"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playItemSound('step');
+                              handleUpdateItemQty(item.productId, Number(item.quantity || 0) + 1);
+                            }}
+                            className="w-7 h-7 flex items-center justify-center bg-white rounded-md font-black text-slate-700 hover:bg-slate-50 text-sm"
+                          >+</button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(item.productId)}
+                          className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          title={lang === 'ar' ? 'حذف' : 'Remove'}
+                        >
+                          <Trash2 size={16}/>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* CART TOTAL & QUICK ACTIONS */}
+              <div className="border-t border-amber-200 bg-amber-50/70 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold text-amber-700">{lang === 'ar' ? 'إجمالي الفاتورة' : 'Invoice Total'}</p>
+                    <p className="text-2xl font-black text-amber-900 font-mono tabular-nums leading-tight">
+                      {calculateTotal().toLocaleString()} <span className="text-xs font-bold">{curr}</span>
+                    </p>
+                  </div>
+                  <div className="text-end">
+                    <p className="text-[11px] font-bold text-slate-500">{lang === 'ar' ? 'المتبقي للمورد' : 'Remaining'}</p>
+                    <p className={`text-sm font-black font-mono tabular-nums ${(calculateTotal() - paidVal) > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                      {(calculateTotal() - paidVal).toLocaleString()} {curr}
+                    </p>
                   </div>
                 </div>
-
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest">{t.supplier}</label>
-                      <input 
-                        value={supplier} 
-                        onChange={e => setSupplier(e.target.value)}
-                        list="suppliers-list"
-                        className="w-full p-3 border-2 border-slate-100 rounded-xl text-sm bg-slate-50 focus:bg-white focus:ring-4 focus:ring-amber-100 focus:border-amber-500 transition-all outline-none" 
-                        placeholder={lang === 'ar' ? "اسم المورد" : "Supplier Name"}
-                      />
-                      <datalist id="suppliers-list">
-                        {suppliers.map(s => (
-                          <option key={s.id} value={s.name} />
-                        ))}
-                      </datalist>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest">{lang === 'ar' ? 'الخزنة' : 'Safe'}</label>
-                    <select
-                      value={selectedSafeId}
-                      onChange={(e) => setSelectedSafeId(e.target.value)}
-                      className="w-full p-3 border-2 border-slate-100 rounded-xl text-sm bg-slate-50 outline-none focus:border-amber-500 transition-all font-bold"
-                    >
-                      <option value="">{lang === 'ar' ? 'اختر خزنة' : 'Select Safe'}</option>
-                      {safes.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest">{lang === 'ar' ? 'الضريبة (%)' : 'Tax (%)'}</label>
-                    <input 
-                      type="number"
-                      value={taxRate}
-                      onChange={(e) => setTaxRate(e.target.value)}
-                      className="w-full p-3 border-2 border-slate-100 rounded-xl text-sm bg-slate-50 outline-none"
-                    />
-                   </div>
-                   <div className="space-y-1">
-                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest">{lang === 'ar' ? 'خصم مالي' : 'Discount'}</label>
-                    <input 
-                      type="number"
-                      value={discount}
-                      onChange={(e) => setDiscount(e.target.value)}
-                      className="w-full p-3 border-2 border-slate-100 rounded-xl text-sm bg-slate-50 outline-none"
-                    />
-                   </div>
-                   <div className="space-y-1">
-                      <label className="text-xs font-black text-slate-500 uppercase tracking-widest">{lang === 'ar' ? 'المبلغ المدفوع للمورد' : 'Paid to Supplier'}</label>
-                      <input 
-                        type="number"
-                        value={paidAmount}
-                        onChange={(e) => setPaidAmount(e.target.value)}
-                        className="w-full p-3 border-2 border-amber-200 rounded-xl text-lg font-black bg-amber-50 focus:bg-white outline-none"
-                        placeholder="0.00"
-                      />
-                   </div>
+                <div className="flex gap-2">
+                  <button 
+                    type="button"
+                    onClick={resetForm}
+                    className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl font-black text-xs hover:bg-slate-100 transition-all whitespace-nowrap"
+                  >
+                    {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={handleSavePurchase}
+                    className="flex-1 px-4 py-2.5 bg-amber-600 text-white rounded-xl font-black text-xs hover:bg-amber-700 transition-all active:scale-[0.98] whitespace-nowrap shadow-sm"
+                  >
+                    {editingId ? (lang === 'ar' ? 'حفظ تعديلات الفاتورة' : 'Save Changes') : t.addPurchase}
+                  </button>
                 </div>
               </div>
             </div>
           </div>
-          
-          {/* ITEM LIST */}
-          <div className="bg-slate-50 rounded-2xl p-4 border-2 border-slate-100 mb-6">
-            <h4 className="font-bold text-xs mb-3 text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الأصناف' : 'Items'}</h4>
-            <div className="space-y-2">
-              {selectedItems.map((item) => (
-                <div key={item.productId} className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                  <div className="flex-1">
-                    <p className="font-black text-sm">{item.name}</p>
-                    <input 
-                      type="number"
-                      value={item.price}
-                      onChange={(e) => {
-                        const price = parseFloat(e.target.value) || 0;
-                        setSelectedItems(selectedItems.map(i => i.productId === item.productId ? { ...i, price } : i));
-                      }}
-                      className="text-[10px] text-amber-600 font-bold border-b border-transparent focus:border-amber-300 outline-none w-24"
-                    />
-                    <span className="text-[10px] text-slate-400"> {curr} x {item.quantity}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 bg-slate-100 rounded-xl p-1 shadow-inner">
-                      <button onClick={() => {
-                        setSelectedItems(selectedItems.map(i => i.productId === item.productId ? { ...i, quantity: Math.max(1, i.quantity - 1) } : i))
-                      }} className="w-10 h-10 flex items-center justify-center bg-white rounded-lg shadow-sm font-black text-slate-600 hover:bg-slate-50 active:bg-slate-100">-</button>
-                      <span className="w-10 text-center font-black text-sm">{item.quantity}</span>
-                      <button onClick={() => {
-                        setSelectedItems(selectedItems.map(i => i.productId === item.productId ? { ...i, quantity: i.quantity + 1 } : i))
-                      }} className="w-10 h-10 flex items-center justify-center bg-white rounded-lg shadow-sm font-black text-slate-600 hover:bg-slate-50 active:bg-slate-100">+</button>
-                    </div>
-                    <button onClick={() => handleRemoveItem(item.productId)} className="p-2 text-red-300 hover:text-red-500 transition-colors">
-                      <Trash2 size={18}/>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
 
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-amber-50 rounded-2xl p-6 border-b-4 border-amber-200">
-             <div className="text-center md:text-right">
-                <p className="text-xs font-bold text-amber-600 uppercase mb-1">{lang === 'ar' ? 'إجمالي الفاتورة' : 'Invoice Total'}</p>
-                <p className="text-4xl font-black text-amber-800">{calculateTotal().toLocaleString()} <span className="text-sm">{curr}</span></p>
-                <p className="text-[10px] font-black text-red-500 uppercase mt-1">
-                   {lang === 'ar' ? 'المتبقي للمورد' : 'Remaining to Supplier'}: {(calculateTotal() - paidAmount).toLocaleString()} {curr}
-                </p>
-             </div>
-             <div className="flex gap-2 w-full md:w-auto">
-                <button 
-                  onClick={resetForm}
-                  className="flex-1 md:flex-none px-6 py-4 bg-slate-200 text-slate-600 rounded-2xl font-black text-sm hover:bg-slate-300 transition-all"
-                >
-                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-                </button>
-                <button 
-                  onClick={handleSavePurchase}
-                  className="flex-[2] md:flex-none px-12 py-4 bg-amber-600 text-white rounded-2xl font-black text-sm shadow-xl hover:bg-amber-700 transition-all active:scale-[0.98]"
-                >
-                  {t.addPurchase}
-                </button>
-             </div>
+          {/* COMPACT SUPPLIER & PAYMENT INPUTS STRIP */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500 block">{t.supplier}</label>
+              <input 
+                value={supplier} 
+                onChange={e => {
+                  const val = e.target.value;
+                  setSupplier(val);
+                  const matched = suppliers.find(s => s.name?.trim().toLowerCase() === val.trim().toLowerCase());
+                  if (matched?.phone) setSupplierPhone(matched.phone);
+                }}
+                list="suppliers-list"
+                className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-amber-300 focus:border-amber-500 outline-none" 
+                placeholder={lang === 'ar' ? "اسم المورد" : "Supplier Name"}
+              />
+              <datalist id="suppliers-list">
+                {suppliers.map(s => (
+                  <option key={s.id} value={s.name} />
+                ))}
+              </datalist>
+            </div>
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500 block">{lang === 'ar' ? 'هاتف المورد' : 'Supplier Phone'}</label>
+              <input 
+                type="tel"
+                dir="ltr"
+                value={supplierPhone}
+                onChange={e => setSupplierPhone(e.target.value)}
+                className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-amber-300 focus:border-amber-500 outline-none"
+                placeholder={lang === 'ar' ? "رقم الهاتف" : "Phone"}
+              />
+            </div>
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500 block">{lang === 'ar' ? 'الخزنة' : 'Safe'}</label>
+              <select
+                value={selectedSafeId}
+                onChange={(e) => setSelectedSafeId(e.target.value)}
+                className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-amber-500 font-bold"
+              >
+                <option value="">{lang === 'ar' ? 'اختر خزنة' : 'Select Safe'}</option>
+                {safes.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500 block">{lang === 'ar' ? 'الضريبة %' : 'Tax %'}</label>
+              <input 
+                type="number"
+                value={taxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+                className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-amber-500 font-mono tabular-nums"
+              />
+            </div>
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500 block">{lang === 'ar' ? 'خصم' : 'Discount'}</label>
+              <input 
+                type="number"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-amber-500 font-mono tabular-nums"
+              />
+            </div>
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-amber-700 block">{lang === 'ar' ? 'المدفوع' : 'Paid'}</label>
+              <input 
+                type="number"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+                className="w-full px-2 py-1.5 border border-amber-300 rounded-lg text-xs font-black bg-amber-50 focus:bg-white outline-none focus:border-amber-500 font-mono tabular-nums"
+                placeholder="0.00"
+              />
+            </div>
           </div>
         </Card>
       )}
 
-      <div className="border rounded-xl overflow-hidden shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b">
-            <tr className="text-slate-500 font-bold whitespace-nowrap">
-              <th className="p-4 text-right">{t.orderNo}</th>
-              <th className="p-4 text-right">{t.supplier}</th>
-              <th className="p-4 text-right">{t.date}</th>
-              <th className="p-4 text-right">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-              <th className="p-4 text-right">{t.amount}</th>
-              <th className="p-4 text-center">{t.actions}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {purchases.map((purchase) => (
-              <tr key={purchase.id} className="border-b hover:bg-slate-50/80 transition-colors group">
-                <td className="p-4">
-                  <span className="font-mono text-xs text-amber-600 font-black bg-amber-50 px-2 py-1 rounded-md">{purchase.orderNo}</span>
-                </td>
-                <td className="p-4 font-black">{purchase.supplierName}</td>
-                <td className="p-4 text-slate-400 text-xs font-bold whitespace-nowrap">
-                  {purchase.createdAt?.toDate ? purchase.createdAt.toDate().toLocaleDateString() : '...'}
-                </td>
-                <td className="p-4">
-                   <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${
-                     purchase.status === 'received' ? 'bg-green-100 text-green-700' : 
-                     purchase.status === 'returned' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
-                   }`}>
-                     {lang === 'ar' 
-                      ? (purchase.status === 'received' ? 'مستلم' : purchase.status === 'returned' ? 'مرتجع' : 'معلق') 
-                      : purchase.status || 'pending'
-                     }
-                   </span>
-                </td>
-                <td className="p-4">
-                  <p className="font-black text-amber-800 text-base">{purchase.total?.toLocaleString() || purchase.amount?.toLocaleString()} {curr}</p>
-                  {purchase.remainingAmount > 0 && (
-                    <p className="text-[9px] bg-red-100 text-red-600 px-1 rounded font-black inline-block mt-1">
-                      {lang === 'ar' ? 'متبقي' : 'Debt'}: {purchase.remainingAmount.toLocaleString()}
-                    </p>
-                  )}
-                </td>
-                <td className="p-4">
-                  <div className="flex justify-center gap-1">
-                    {purchase.status !== 'returned' && (
-                      <button onClick={() => handleReturnAction(purchase)} className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" title={lang === 'ar' ? 'مرتجع' : 'Return'}>
-                        <RefreshCcw size={16}/>
-                      </button>
-                    )}
-                    <button 
-                      onClick={() => handleDeletePurchase(purchase.id)}
-                      className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
-                      title={t.delete}
-                    >
-                      <Trash2 size={16}/>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {purchases.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-16 text-center text-slate-400 bg-slate-50">
-                  <ShoppingCart className="mx-auto opacity-10 mb-2" size={48}/>
-                  <p className="font-bold uppercase tracking-widest text-[10px]">{lang === 'ar' ? 'لا توجد مشتريات حالياً' : 'No purchases found'}</p>
-                </td>
-              </tr>
+      <ErpExcelSheet<any>
+        lang={lang}
+        titleAr="سجل فواتير المشتريات (صفحة إكسل)"
+        titleEn="Purchase Invoices Workbook (Excel)"
+        subtitleAr="ابحث برقم الفاتورة، المورد، الهاتف، العميل المرتبط، الصنف، أو التاريخ مع تصدير وطباعة إكسل"
+        subtitleEn="Search by order #, supplier, phone, customer, item name, or date with Excel export & print"
+        fileNamePrefix="purchase_invoices"
+        rows={(purchases as any[]).filter((p) => {
+          const d = p.createdAt?.toDate ? p.createdAt.toDate() : null;
+          if (purchaseStartDate) {
+            const s = new Date(purchaseStartDate);
+            s.setHours(0, 0, 0, 0);
+            if (!d || d < s) return false;
+          }
+          if (purchaseEndDate) {
+            const e = new Date(purchaseEndDate);
+            e.setHours(23, 59, 59, 999);
+            if (!d || d > e) return false;
+          }
+          return true;
+        })}
+        searchValue={purchaseSearch}
+        onSearchChange={setPurchaseSearch}
+        searchPlaceholderAr="ابحث برقم أمر الشراء، اسم المورد، الهاتف، العميل، أو اسم الصنف..."
+        searchPlaceholderEn="Search by order #, supplier, phone, customer, or item name..."
+        searchMatcher={(p, q) => {
+          const itemHit = Array.isArray(p.items) && p.items.some((it: any) => String(it.name || '').toLowerCase().includes(q));
+          return (
+            String(p.orderNo || '').toLowerCase().includes(q) ||
+            String(p.supplierName || '').toLowerCase().includes(q) ||
+            String(p.supplierPhone || '').toLowerCase().includes(q) ||
+            String(p.customerName || '').toLowerCase().includes(q) ||
+            String(p.customerPhone || '').toLowerCase().includes(q) ||
+            String(p.safeId || '').toLowerCase().includes(q) ||
+            itemHit
+          );
+        }}
+        filterPanel={
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500">{lang === 'ar' ? 'من تاريخ' : 'From Date'}</label>
+              <input
+                type="date"
+                value={purchaseStartDate}
+                onChange={(e) => setPurchaseStartDate(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#107c41]"
+              />
+            </div>
+            <div className="space-y-0.5">
+              <label className="text-[10px] font-black text-slate-500">{lang === 'ar' ? 'إلى تاريخ' : 'To Date'}</label>
+              <input
+                type="date"
+                value={purchaseEndDate}
+                onChange={(e) => setPurchaseEndDate(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#107c41]"
+              />
+            </div>
+            {(purchaseStartDate || purchaseEndDate || purchaseSearch) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPurchaseStartDate("");
+                  setPurchaseEndDate("");
+                  setPurchaseSearch("");
+                }}
+                className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-xs font-black flex items-center gap-1"
+              >
+                <X size={13} />
+                {lang === 'ar' ? 'مسح' : 'Clear'}
+              </button>
             )}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        }
+        columns={[
+          {
+            id: 'orderNo',
+            headerAr: 'رقم الفاتورة',
+            headerEn: 'Order #',
+            width: 'min-w-[115px]',
+            exportValue: (p) => p.orderNo || p.id.slice(0, 6),
+            render: (p) => (
+              <span className="font-mono text-xs text-amber-700 font-black bg-amber-50 px-2 py-0.5 rounded">
+                {p.orderNo || p.id.slice(0, 6)}
+              </span>
+            ),
+          },
+          {
+            id: 'date',
+            headerAr: 'التاريخ',
+            headerEn: 'Date',
+            width: 'min-w-[115px]',
+            sortValue: (p) => p.createdAt?.toDate?.()?.getTime?.() || 0,
+            exportValue: (p) => p.createdAt?.toDate ? p.createdAt.toDate().toLocaleDateString() : '---',
+            render: (p) => (
+              <span className="font-mono text-[11px] text-slate-500">
+                {p.createdAt?.toDate ? p.createdAt.toDate().toLocaleDateString() : '...'}
+              </span>
+            ),
+          },
+          {
+            id: 'supplierName',
+            headerAr: 'المورد',
+            headerEn: 'Supplier',
+            width: 'min-w-[145px]',
+            exportValue: (p) => p.supplierName || '',
+            render: (p) => (
+              <div>
+                <div className="font-black text-slate-900">{p.supplierName || '---'}</div>
+                {p.supplierPhone && <div className="text-[10px] font-mono text-slate-400" dir="ltr">{p.supplierPhone}</div>}
+              </div>
+            ),
+          },
+          {
+            id: 'customerName',
+            headerAr: 'العميل المرتبط',
+            headerEn: 'Linked Customer',
+            width: 'min-w-[130px]',
+            exportValue: (p) => p.customerName ? `${p.customerName}${p.customerPhone ? ` (${p.customerPhone})` : ''}` : '',
+            render: (p) => p.customerName ? (
+              <span className="text-xs font-bold text-emerald-700">
+                {p.customerName}{p.customerPhone ? ` (${p.customerPhone})` : ''}
+              </span>
+            ) : <span className="text-slate-300">---</span>,
+          },
+          {
+            id: 'items',
+            headerAr: 'الأصناف',
+            headerEn: 'Items',
+            width: 'min-w-[180px]',
+            exportValue: (p) =>
+              Array.isArray(p.items) ? p.items.map((it: any) => `${it.name} (${it.quantity})`).join('، ') : '',
+            render: (p) => {
+              const list = Array.isArray(p.items) ? p.items : [];
+              return (
+                <span className="text-[11px] text-slate-600 font-semibold line-clamp-2 max-w-[200px] block">
+                  {list.map((it: any) => `${it.name} ×${it.quantity}`).join(' · ') || '---'}
+                </span>
+              );
+            },
+          },
+          {
+            id: 'total',
+            headerAr: 'الإجمالي',
+            headerEn: 'Total',
+            align: 'center',
+            sortValue: (p) => Number(p.total ?? p.amount ?? 0),
+            exportValue: (p) => Number(p.total ?? p.amount ?? 0),
+            render: (p) => (
+              <span className={`font-mono font-black ${p.status === 'returned' ? 'text-slate-400 line-through' : 'text-amber-800'}`}>
+                {Number(p.total ?? p.amount ?? 0).toLocaleString()} {curr}
+              </span>
+            ),
+            footerSummary: (list) => (
+              <span className="font-mono text-amber-800">
+                {list.reduce((s, r) => s + (r.status === 'returned' ? 0 : Number(r.total ?? r.amount ?? 0)), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+          {
+            id: 'paidAmount',
+            headerAr: 'المدفوع',
+            headerEn: 'Paid',
+            align: 'center',
+            sortValue: (p) => Number(p.paidAmount || 0),
+            exportValue: (p) => Number(p.paidAmount || 0),
+            render: (p) => <span className="font-mono font-bold text-emerald-700">{Number(p.paidAmount || 0).toLocaleString()}</span>,
+            footerSummary: (list) => (
+              <span className="font-mono text-emerald-700">
+                {list.reduce((s, r) => s + (r.status === 'returned' ? 0 : Number(r.paidAmount || 0)), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+          {
+            id: 'remainingAmount',
+            headerAr: 'المتبقي للمورد',
+            headerEn: 'Remaining',
+            align: 'center',
+            sortValue: (p) => Number(p.remainingAmount || 0),
+            exportValue: (p) => Number(p.remainingAmount || 0),
+            render: (p) => {
+              const rem = Number(p.remainingAmount || 0);
+              return <span className={`font-mono font-black ${rem > 0 ? 'text-rose-600' : 'text-slate-400'}`}>{rem.toLocaleString()}</span>;
+            },
+            footerSummary: (list) => (
+              <span className="font-mono text-rose-600">
+                {list.reduce((s, r) => s + (r.status === 'returned' ? 0 : Number(r.remainingAmount || 0)), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+          {
+            id: 'status',
+            headerAr: 'الحالة',
+            headerEn: 'Status',
+            align: 'center',
+            width: 'min-w-[95px]',
+            exportValue: (p) =>
+              p.status === 'received'
+                ? (lang === 'ar' ? 'مستلم' : 'Received')
+                : p.status === 'returned'
+                  ? (lang === 'ar' ? 'مرتجع' : 'Returned')
+                  : (lang === 'ar' ? 'معلق' : 'Pending'),
+            render: (p) => (
+              <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                p.status === 'received' ? 'bg-emerald-100 text-emerald-700' :
+                p.status === 'returned' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+              }`}>
+                {lang === 'ar'
+                  ? (p.status === 'received' ? 'مستلم' : p.status === 'returned' ? 'مرتجع' : 'معلق')
+                  : p.status || 'pending'}
+              </span>
+            ),
+          },
+        ]}
+        sheets={[
+          { id: 'all', labelAr: 'جميع المشتريات', labelEn: 'All Purchases', filter: () => true },
+          { id: 'received', labelAr: 'المستلمة', labelEn: 'Received', filter: (p) => p.status === 'received' },
+          { id: 'debt', labelAr: 'عليها متبقي للمورد', labelEn: 'Has Balance', filter: (p) => p.status !== 'returned' && Number(p.remainingAmount || 0) > 0 },
+          { id: 'returned', labelAr: 'المرتجعات', labelEn: 'Returned', filter: (p) => p.status === 'returned' },
+        ]}
+        renderActions={(purchase) => (
+          <div className="flex justify-center items-center gap-1">
+            {purchase.status !== 'returned' && (
+              <button
+                type="button"
+                onClick={() => handleEditPurchase(purchase)}
+                className="p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg"
+                title={lang === 'ar' ? 'تعديل فاتورة المشتريات' : 'Edit Purchase Invoice'}
+              >
+                <Edit2 size={14}/>
+              </button>
+            )}
+            {purchase.status !== 'returned' && (
+              <button
+                type="button"
+                onClick={() => handleReturnAction(purchase)}
+                className="p-1.5 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg"
+                title={lang === 'ar' ? 'مرتجع للمورد' : 'Return'}
+              >
+                <RefreshCcw size={14}/>
+              </button>
+            )}
+            {purchaseConfirmDeleteId !== purchase.id ? (
+              <button
+                type="button"
+                onClick={() => setPurchaseConfirmDeleteId(purchase.id)}
+                className="p-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                title={t.delete}
+              >
+                <Trash2 size={14}/>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await deleteDoc(doc(db, "purchases", purchase.id));
+                    setPurchaseConfirmDeleteId(null);
+                    setPurchaseFeedback({
+                      type: 'success',
+                      message: lang === 'ar' ? 'تم حذف فاتورة المشتريات بنجاح' : 'Purchase invoice deleted'
+                    });
+                  } catch (err) {
+                    handleFirestoreError(err, OperationType.DELETE, "purchases/" + purchase.id);
+                  }
+                }}
+                className="px-2 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-black"
+              >
+                {lang === 'ar' ? 'تأكيد' : 'Yes'}
+              </button>
+            )}
+          </div>
+        )}
+        emptyTextAr="لا توجد فواتير مشتريات حالياً"
+        emptyTextEn="No purchases found"
+      />
     </Card>
   );
 });
@@ -6614,18 +9473,28 @@ const ExpensesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: s
   const [expenses, setExpenses] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
-  const [expenseCategories] = useState<string[]>(
-    lang === 'ar' 
-      ? ["إيجار", "رواتب", "كهرباء ومياه", "إعلانات", "صيانة", "أخرى"] 
-      : ["Rent", "Salaries", "Utilities", "Advertising", "Maintenance", "Others"]
+  const expenseCategories = useMemo(
+    () =>
+      lang === 'ar'
+        ? ["إيجار", "رواتب", "كهرباء ومياه", "إعلانات", "صيانة", "نقل وشحن", "مشتريات نثرية", "أخرى"]
+        : ["Rent", "Salaries", "Utilities", "Advertising", "Maintenance", "Shipping", "Office", "Others"],
+    [lang]
   );
-  
+
   const [showForm, setShowForm] = useState(false);
   const [category, setCategory] = useState(expenseCategories[0]);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Quick-add row states inside Excel sheet
+  const [quickDate, setQuickDate] = useState(new Date().toISOString().split('T')[0]);
+  const [quickCat, setQuickCat] = useState(expenseCategories[0]);
+  const [quickDesc, setQuickDesc] = useState("");
+  const [quickAmt, setQuickAmt] = useState("");
 
   useEffect(() => {
     const q = query(collection(db, "expenses"), orderBy("date", "desc"));
@@ -6637,24 +9506,26 @@ const ExpensesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: s
     return () => unsubscribe();
   }, []);
 
-  const filteredExpenses = expenses.filter(exp => {
-    const matchesSearch = exp.description?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          exp.category?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = filterCategory === "all" || exp.category === filterCategory;
-    return matchesSearch && matchesCategory;
-  });
+  const categoryFilteredExpenses = useMemo(() => {
+    return expenses.filter(exp => filterCategory === "all" || exp.category === filterCategory);
+  }, [expenses, filterCategory]);
 
-  const getStats = () => {
+  const stats = useMemo(() => {
     const now = new Date();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
+    const todayStr = now.toISOString().split('T')[0];
+
+    const todayTotal = expenses
+      .filter(e => e.date === todayStr)
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
     const thisMonthTotal = expenses
       .filter(e => {
         const d = new Date(e.date);
         return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
       })
-      .reduce((sum, e) => sum + (e.amount || 0), 0);
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
     const lastMonthTotal = expenses
       .filter(e => {
@@ -6664,33 +9535,32 @@ const ExpensesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: s
         if (lm < 0) { lm = 11; ly--; }
         return d.getMonth() === lm && d.getFullYear() === ly;
       })
-      .reduce((sum, e) => sum + (e.amount || 0), 0);
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
-    return { thisMonthTotal, lastMonthTotal };
-  };
-
-  const stats = getStats();
+    return { todayTotal, thisMonthTotal, lastMonthTotal };
+  }, [expenses]);
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanAmount = parseFloat(amount);
     if (!amount || cleanAmount <= 0) return;
-    
+
     setLoading(true);
+    setFeedback(null);
     try {
       await addDoc(collection(db, "expenses"), {
         category,
         amount: cleanAmount,
         date,
-        description,
+        description: description.trim().slice(0, 500),
         createdAt: serverTimestamp()
       });
-      
-      // Reset form
+
       setAmount("");
       setDescription("");
       setDate(new Date().toISOString().split('T')[0]);
       setShowForm(false);
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تم تسجيل المصروف بنجاح' : 'Expense recorded successfully' });
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, "expenses");
     } finally {
@@ -6698,214 +9568,367 @@ const ExpensesView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: s
     }
   };
 
+  const handleQuickAddExpense = async () => {
+    const cleanAmt = parseFloat(quickAmt);
+    if (!cleanAmt || cleanAmt <= 0) return;
+    setFeedback(null);
+    try {
+      await addDoc(collection(db, "expenses"), {
+        category: quickCat || expenseCategories[0],
+        amount: cleanAmt,
+        date: quickDate || new Date().toISOString().split('T')[0],
+        description: quickDesc.trim().slice(0, 500),
+        createdAt: serverTimestamp(),
+      });
+      setQuickDesc("");
+      setQuickAmt("");
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تمت إضافة المصروف مباشرة في الجدول' : 'Expense added to sheet' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, "expenses");
+    }
+  };
+
+  const handleExpenseCellSave = async (row: any, colId: string, val: string) => {
+    const update: Record<string, any> = {};
+    if (colId === 'date') {
+      update.date = val || row.date;
+    } else if (colId === 'category') {
+      update.category = val || row.category;
+    } else if (colId === 'description') {
+      update.description = val.trim().slice(0, 500);
+    } else if (colId === 'amount') {
+      const n = parseFloat(val);
+      if (Number.isNaN(n) || n <= 0) throw new Error(lang === 'ar' ? 'المبلغ يجب أن يكون أكبر من صفر' : 'Amount must be > 0');
+      update.amount = n;
+    }
+    await updateDoc(doc(db, "expenses", row.id), update);
+  };
+
   const handleDeleteExpense = async (id: string) => {
-    if (!window.confirm(lang === 'ar' ? "هل أنت متأكد من الحذف؟" : "Are you sure you want to delete?")) return;
+    setFeedback(null);
     try {
       await deleteDoc(doc(db, "expenses", id));
+      setConfirmDeleteId(null);
+      setFeedback({ type: 'success', text: lang === 'ar' ? 'تم حذف المصروف بنجاح' : 'Expense deleted' });
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, "expenses/" + id);
     }
   };
 
+  const todayStr = new Date().toISOString().split('T')[0];
+  const nowMonth = new Date().getMonth();
+  const nowYear = new Date().getFullYear();
+
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-red-50 rounded-xl">
-            <Wallet className="text-red-500" size={28}/>
-          </div>
-          <div>
-            <h3 className="font-black text-xl text-slate-800 tracking-tight">
-              {lang === 'ar' ? 'إدارة المصروفات' : 'Expenses Management'}
-            </h3>
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">{expenses.length} {lang === 'ar' ? 'عملية مسجلة' : 'Expenses recorded'}</p>
-          </div>
-        </div>
-        <button 
-          onClick={() => setShowForm(!showForm)}
-          className="bg-slate-900 text-white px-6 py-2.5 rounded-xl text-sm font-black shadow-xl shadow-slate-100 hover:bg-slate-800 transition-all active:scale-95 flex items-center gap-2"
-        >
-          {showForm ? <X size={18}/> : <Plus size={18}/>}
-          {showForm ? (lang === 'ar' ? 'إلغاء' : 'Cancel') : (lang === 'ar' ? 'إضافة مصروف' : 'New Expense')}
-        </button>
+    <div className="space-y-5">
+      {/* STATS CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs">
+          <p className="text-[11px] font-black text-slate-400">{lang === 'ar' ? 'مصروفات اليوم' : "Today's Expenses"}</p>
+          <p className="text-2xl font-black text-rose-600 font-mono mt-1">
+            {stats.todayTotal.toLocaleString()} <span className="text-xs font-bold">{curr}</span>
+          </p>
+        </Card>
+        <Card className="p-5 bg-gradient-to-br from-white to-rose-50 border border-rose-100 rounded-2xl shadow-xs">
+          <p className="text-[11px] font-black text-rose-500">{lang === 'ar' ? 'مصروفات الشهر الحالي' : 'Current Month'}</p>
+          <p className="text-2xl font-black text-slate-900 font-mono mt-1">
+            {stats.thisMonthTotal.toLocaleString()} <span className="text-xs font-bold">{curr}</span>
+          </p>
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-1 ${stats.thisMonthTotal > stats.lastMonthTotal ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+            {stats.thisMonthTotal > stats.lastMonthTotal ? (lang === 'ar' ? 'أعلى من الشهر الماضي' : 'Higher than last month') : (lang === 'ar' ? 'أقل من الشهر الماضي' : 'Lower than last month')}
+          </span>
+        </Card>
+        <Card className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs">
+          <p className="text-[11px] font-black text-slate-400">{lang === 'ar' ? 'مصروفات الشهر الماضي' : 'Last Month'}</p>
+          <p className="text-2xl font-black text-slate-600 font-mono mt-1">
+            {stats.lastMonthTotal.toLocaleString()} <span className="text-xs font-bold">{curr}</span>
+          </p>
+        </Card>
       </div>
 
-      {/* STATS CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="p-6 bg-gradient-to-br from-white to-red-50 border-none shadow-sm relative overflow-hidden">
-          <div className="relative z-10">
-            <p className="text-[10px] font-black text-red-400 uppercase tracking-widest mb-1">{lang === 'ar' ? 'مصروفات الشهر الحالي' : 'Current Month Expenses'}</p>
-            <h4 className="text-3xl font-black text-slate-800 mb-2">
-              {stats.thisMonthTotal.toLocaleString()} <span className="text-sm font-light">{curr}</span>
-            </h4>
-            <div className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${stats.thisMonthTotal > stats.lastMonthTotal ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
-              {stats.thisMonthTotal > stats.lastMonthTotal ? (lang === 'ar' ? 'أعلى من الشهر الماضي' : 'Higher than last month') : (lang === 'ar' ? 'أقل من الشهر الماضي' : 'Lower than last month')}
-            </div>
-          </div>
-          <TrendingUp className="absolute top-4 right-4 text-red-100" size={60} />
-        </Card>
-        
-        <Card className="p-6 bg-white border-none shadow-sm flex items-center justify-between">
-           <div>
-             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{lang === 'ar' ? 'مصروفات الشهر الماضي' : 'Last Month Expenses'}</p>
-             <h4 className="text-2xl font-black text-slate-500 italic">
-               {stats.lastMonthTotal.toLocaleString()} <span className="text-sm font-light leading-none">{curr}</span>
-             </h4>
-           </div>
-           <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-300">
-             <Calendar size={24}/>
-           </div>
-        </Card>
-      </div>
+      {feedback && (
+        <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between border ${
+          feedback.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+        }`}>
+          <span className="flex items-center gap-2">
+            {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+            {feedback.text}
+          </span>
+          <button type="button" onClick={() => setFeedback(null)}><X size={14} /></button>
+        </div>
+      )}
 
       {showForm && (
-        <Card className="p-8 bg-white border-2 border-red-50 shadow-xl shadow-red-50/50 animate-in fade-in slide-in-from-top-4 duration-500 rounded-2xl">
-           <h4 className="text-xs font-black text-red-500 uppercase tracking-wider mb-6 flex items-center gap-2">
-             <Plus className="bg-red-50 p-1 rounded-full" size={24}/>
-             {lang === 'ar' ? 'تفاصيل المصروف الجديد' : 'New Expense Details'}
+        <Card className="p-5 sm:p-6 bg-white border border-rose-200 shadow-md rounded-3xl">
+           <h4 className="text-xs font-black text-rose-600 mb-4 flex items-center gap-2">
+             <Plus size={18}/>
+             {lang === 'ar' ? 'تسجيل مصروف جديد' : 'New Expense Details'}
            </h4>
-           <form onSubmit={handleAddExpense} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{lang === 'ar' ? 'الفئة' : 'Category'}</label>
-                    <div className="relative group">
-                      <Tag className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-red-500 transition-colors" size={18}/>
-                      <select 
-                        value={category}
-                        onChange={e => setCategory(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-slate-50 border-2 border-transparent focus:border-red-100 focus:bg-white rounded-xl text-sm font-bold focus:ring-4 focus:ring-red-500/5 outline-none transition-all appearance-none"
-                      >
-                        {expenseCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                      </select>
-                    </div>
+           <form onSubmit={handleAddExpense} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'الفئة' : 'Category'}</label>
+                  <select 
+                    value={category}
+                    onChange={e => setCategory(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
+                  >
+                    {expenseCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                  </select>
                 </div>
-                <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{lang === 'ar' ? 'المبلغ' : 'Amount'}</label>
-                    <div className="relative group">
-                      <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-red-500 transition-colors" size={18}/>
-                      <input 
-                        type="number"
-                        step="0.01"
-                        required
-                        value={amount}
-                        onChange={e => setAmount(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-slate-50 border-2 border-transparent focus:border-red-100 focus:bg-white rounded-xl text-lg font-black focus:ring-4 focus:ring-red-500/5 outline-none transition-all"
-                        placeholder="0.00"
-                      />
-                    </div>
-                </div>
-                <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{lang === 'ar' ? 'التاريخ' : 'Date'}</label>
-                    <div className="relative group">
-                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-red-500 transition-colors" size={18}/>
-                      <input 
-                        type="date"
-                        required
-                        value={date}
-                        onChange={e => setDate(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-slate-50 border-2 border-transparent focus:border-red-100 focus:bg-white rounded-xl text-sm font-bold focus:ring-4 focus:ring-red-500/5 outline-none transition-all"
-                      />
-                    </div>
-                </div>
-              </div>
-              <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{lang === 'ar' ? 'الوصف / ملاحظات' : 'Description / Notes'}</label>
-                  <textarea 
-                    value={description}
-                    onChange={e => setDescription(e.target.value)}
-                    className="w-full p-4 bg-slate-50 border-2 border-transparent focus:border-red-100 focus:bg-white rounded-xl text-sm focus:ring-4 focus:ring-red-500/5 outline-none transition-all min-h-[100px] resize-none"
-                    placeholder={lang === 'ar' ? "اكتب هنا أي تفاصيل إضافية عن العملية..." : "Write any additional details about the transaction here..."}
+                <div className="space-y-1">
+                  <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'المبلغ' : 'Amount'}</label>
+                  <input 
+                    type="number"
+                    step="0.01"
+                    required
+                    value={amount}
+                    onChange={e => setAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-black font-mono outline-none focus:border-[#107c41]"
+                    placeholder="0.00"
                   />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'التاريخ' : 'Date'}</label>
+                  <input 
+                    type="date"
+                    required
+                    value={date}
+                    onChange={e => setDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
+                  />
+                </div>
               </div>
-              <button 
-                type="submit" 
-                disabled={loading}
-                className="w-full bg-red-600 text-white p-4 rounded-xl text-sm font-black hover:bg-red-700 transition-all shadow-xl shadow-red-100 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3"
-              >
-                {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"/> : <Save size={20}/>}
-                {loading ? (lang === 'ar' ? 'جاري الحفظ...' : 'Saving...') : (lang === 'ar' ? 'حفظ المصروف' : 'Save Expense')}
-              </button>
+              <div className="space-y-1">
+                <label className="text-xs font-black text-slate-500">{lang === 'ar' ? 'الوصف / البيان' : 'Description / Notes'}</label>
+                <input 
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-[#107c41]"
+                  placeholder={lang === 'ar' ? "تفاصيل المصروف..." : "Expense details..."}
+                />
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setShowForm(false)} className="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-black">
+                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button 
+                  type="submit" 
+                  disabled={loading}
+                  className="flex-1 bg-rose-600 text-white py-3 rounded-xl text-xs font-black hover:bg-rose-700 transition-all shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  <Save size={16}/>
+                  {loading ? (lang === 'ar' ? 'جاري الحفظ...' : 'Saving...') : (lang === 'ar' ? 'حفظ المصروف' : 'Save Expense')}
+                </button>
+              </div>
            </form>
         </Card>
       )}
 
-      {/* FILTER & SEARCH BAR */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-2 relative group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20}/>
-          <input 
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white border rounded-2xl text-sm focus:ring-4 focus:ring-red-500/5 focus:border-red-100 outline-none shadow-sm transition-all"
-            placeholder={lang === 'ar' ? 'ابحث عن مصروف بالوصف أو الفئة...' : 'Search expenses by description or category...'}
-          />
-        </div>
-        <div className="relative group">
-          <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={18}/>
-          <select 
-            value={filterCategory}
-            onChange={e => setFilterCategory(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white border rounded-2xl text-sm font-bold focus:ring-4 focus:ring-red-500/5 focus:border-red-100 outline-none shadow-sm transition-all appearance-none"
+      {/* EXPENSES EXCEL WORKBOOK */}
+      <ErpExcelSheet
+        lang={lang}
+        titleAr="سجل المصروفات اليومية (صفحة إكسل)"
+        titleEn="Expenses Ledger Workbook (Excel)"
+        subtitleAr="اضغط مرتين على أي خلية للتعديل الفوري · أضف مصروفاً جديداً مباشرة من الصف السفلي أو صدّر إلى إكسل"
+        subtitleEn="Double-click cells to edit inline · Quick-add at bottom or export to Excel"
+        fileNamePrefix="expenses_ledger"
+        rows={categoryFilteredExpenses}
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholderAr="ابحث في المصروفات بالتصنيف أو الوصف أو التاريخ..."
+        searchPlaceholderEn="Search expenses by category, description, or date..."
+        onCellSave={handleExpenseCellSave}
+        toolbarExtra={
+          <button
+            type="button"
+            onClick={() => setShowForm(!showForm)}
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-black flex items-center gap-1.5"
           >
-            <option value="all">{lang === 'ar' ? 'كل التصنيفات' : 'All Categories'}</option>
-            {expenseCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <Card className="overflow-hidden border-none shadow-sm rounded-2xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-            <thead>
-              <tr className="bg-slate-50 border-b text-slate-500 text-[10px] font-black uppercase tracking-widest">
-                <th className="p-5">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
-                <th className="p-5">{lang === 'ar' ? 'الفئة' : 'Category'}</th>
-                <th className="p-5">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
-                <th className="p-5">{lang === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                <th className="p-5 text-center">{lang === 'ar' ? 'إجراءات' : 'Actions'}</th>
-              </tr>
-            </thead>
-            <tbody className="text-sm divide-y divide-slate-50">
-              {filteredExpenses.map((exp) => (
-                <tr key={exp.id} className="hover:bg-slate-50/50 transition-colors group">
-                  <td className="p-5 font-bold text-slate-600">{exp.date}</td>
-                  <td className="p-5">
-                    <span className="bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-tight">
-                      {exp.category}
-                    </span>
-                  </td>
-                  <td className="p-5 text-slate-500 max-w-xs truncate">{exp.description || '-'}</td>
-                  <td className="p-5">
-                    <span className="font-black text-red-600 text-lg">
-                      {exp.amount.toLocaleString()} <span className="text-[10px] font-normal opacity-50">{curr}</span>
-                    </span>
-                  </td>
-                  <td className="p-5 text-center">
-                    <button 
-                      onClick={() => handleDeleteExpense(exp.id)}
-                      className="p-2.5 text-slate-200 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
-                    >
-                      <Trash2 size={18}/>
-                    </button>
-                  </td>
-                </tr>
+            <Plus size={14} />
+            {showForm ? (lang === 'ar' ? 'إغلاق' : 'Close') : (lang === 'ar' ? 'إضافة مصروف' : 'New Expense')}
+          </button>
+        }
+        filterPanel={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black text-slate-600">
+              {lang === 'ar' ? 'تصفية حسب الفئة:' : 'Category Filter:'}
+            </span>
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#107c41]"
+            >
+              <option value="all">{lang === 'ar' ? 'كل التصنيفات' : 'All Categories'}</option>
+              {expenseCategories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
               ))}
-              {filteredExpenses.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="p-20 text-center">
-                    <div className="flex flex-col items-center gap-4 opacity-20">
-                      <Wallet size={64}/>
-                      <p className="text-xs font-black uppercase tracking-[0.2em]">
-                        {lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching results'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+            </select>
+            {filterCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setFilterCategory('all')}
+                className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-black"
+              >
+                {lang === 'ar' ? 'إعادة ضبط' : 'Reset'}
+              </button>
+            )}
+          </div>
+        }
+        columns={[
+          {
+            id: 'date',
+            headerAr: 'التاريخ',
+            headerEn: 'Date',
+            width: 'min-w-[125px]',
+            editable: true,
+            editType: 'date',
+            exportValue: (e) => e.date || '',
+            render: (e) => <span className="font-mono font-bold text-slate-700">{e.date}</span>,
+          },
+          {
+            id: 'category',
+            headerAr: 'الفئة / البند',
+            headerEn: 'Category',
+            width: 'min-w-[140px]',
+            editable: true,
+            editType: 'select',
+            editOptions: expenseCategories.map((c) => ({ value: c, label: c })),
+            exportValue: (e) => e.category || '',
+            render: (e) => (
+              <span className="bg-rose-50 text-rose-700 px-2.5 py-0.5 rounded-md text-[11px] font-black">
+                {e.category}
+              </span>
+            ),
+          },
+          {
+            id: 'description',
+            headerAr: 'الوصف / البيان',
+            headerEn: 'Description',
+            width: 'min-w-[230px]',
+            editable: true,
+            editType: 'text',
+            exportValue: (e) => e.description || '',
+            render: (e) => <span className="text-slate-700 font-medium">{e.description || '---'}</span>,
+          },
+          {
+            id: 'amount',
+            headerAr: 'المبلغ',
+            headerEn: 'Amount',
+            align: 'center',
+            width: 'min-w-[130px]',
+            editable: true,
+            editType: 'number',
+            getEditValue: (e) => Number(e.amount || 0),
+            sortValue: (e) => Number(e.amount || 0),
+            exportValue: (e) => Number(e.amount || 0),
+            render: (e) => (
+              <span className="font-mono font-black text-rose-600 text-sm">
+                {Number(e.amount || 0).toLocaleString()} {curr}
+              </span>
+            ),
+            footerSummary: (list) => (
+              <span className="font-mono text-rose-700">
+                {list.reduce((s, r) => s + Number(r.amount || 0), 0).toLocaleString()} {curr}
+              </span>
+            ),
+          },
+        ]}
+        sheets={[
+          { id: 'all', labelAr: 'جميع المصروفات', labelEn: 'All Expenses', filter: () => true },
+          {
+            id: 'this_month',
+            labelAr: 'الشهر الحالي',
+            labelEn: 'This Month',
+            filter: (e) => {
+              const d = new Date(e.date);
+              return d.getMonth() === nowMonth && d.getFullYear() === nowYear;
+            },
+          },
+          {
+            id: 'today',
+            labelAr: 'مصروفات اليوم',
+            labelEn: 'Today',
+            filter: (e) => e.date === todayStr,
+          },
+        ]}
+        quickAddRow={
+          <tr className="bg-emerald-50/60 border-t-2 border-emerald-200">
+            <td className="py-2 px-1 text-center font-black text-[#107c41] border-x border-slate-300 sticky right-0 rtl:right-0 ltr:left-0 bg-emerald-100">+</td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                type="date"
+                value={quickDate}
+                onChange={(e) => setQuickDate(e.target.value)}
+                className="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded text-xs font-mono outline-none"
+              />
+            </td>
+            <td className="p-1.5 border-x border-slate-200">
+              <select
+                value={quickCat}
+                onChange={(e) => setQuickCat(e.target.value)}
+                className="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded text-xs font-bold outline-none"
+              >
+                {expenseCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                value={quickDesc}
+                onChange={(e) => setQuickDesc(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickAddExpense()}
+                placeholder={lang === 'ar' ? '+ وصف المصروف...' : '+ Expense description...'}
+                className="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded text-xs font-bold outline-none"
+              />
+            </td>
+            <td className="p-1.5 border-x border-slate-200">
+              <input
+                type="number"
+                step="0.01"
+                value={quickAmt}
+                onChange={(e) => setQuickAmt(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickAddExpense()}
+                placeholder="0.00"
+                className="w-full px-2 py-1.5 bg-white border border-emerald-300 rounded text-xs font-mono font-black text-center outline-none"
+              />
+            </td>
+            <td className="p-1.5 border-x border-slate-200 text-center">
+              <button
+                type="button"
+                disabled={!quickAmt || parseFloat(quickAmt) <= 0}
+                onClick={handleQuickAddExpense}
+                className="px-3 py-1.5 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white text-[11px] font-black disabled:opacity-40"
+              >
+                {lang === 'ar' ? '+ إضافة' : '+ Add'}
+              </button>
+            </td>
+          </tr>
+        }
+        renderActions={(exp) => (
+          <div className="flex justify-center">
+            {confirmDeleteId !== exp.id ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(exp.id)}
+                className="p-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                title={lang === 'ar' ? 'حذف المصروف' : 'Delete'}
+              >
+                <Trash2 size={14}/>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleDeleteExpense(exp.id)}
+                className="px-2 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-black"
+              >
+                {lang === 'ar' ? 'تأكيد' : 'Yes'}
+              </button>
+            )}
+          </div>
+        )}
+        emptyTextAr="لا توجد مصروفات مسجلة حالياً"
+        emptyTextEn="No expenses recorded"
+      />
     </div>
   );
 });
@@ -6938,8 +9961,8 @@ const HeldSalesView = memo(({ lang, currency, onResume }: { lang: 'ar' | 'en', c
         <h3 className="font-black text-slate-800">{lang === 'ar' ? 'الفواتير المحجوزة' : 'Held Invoices'}</h3>
       </div>
       
-      <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-        <table className="w-full text-sm text-right">
+      <div className="bg-white rounded-xl shadow-sm border overflow-x-auto">
+        <table className="w-full text-sm text-start">
           <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-xs border-b border-slate-100">
             <tr>
               <th className="p-4">{lang === 'ar' ? 'العميل' : 'Customer'}</th>
@@ -6996,434 +10019,14 @@ const HeldSalesView = memo(({ lang, currency, onResume }: { lang: 'ar' | 'en', c
   );
 });
 
-const AccountsView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: string }) => {
-  const [accounts, setAccounts] = useState<any[]>([]);
-  const [transactions, setTransactions] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'accounts' | 'transactions' | 'vouchers'>('overview');
-  const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
-  const [isVoucherOpen, setIsVoucherOpen] = useState(false);
-  const [voucherType, setVoucherType] = useState<'receipt' | 'payment' | 'transfer'>('receipt');
-  const [accountFilter, setAccountFilter] = useState<string>('');
-  
-  const curr = currency || "EGP";
-
-  useEffect(() => {
-    const unsubAccounts = onSnapshot(collection(db, "fin_accounts"), (snapshot) => {
-      setAccounts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-    const unsubTransactions = onSnapshot(collection(db, "fin_transactions"), (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setTransactions(data.sort((a: any, b: any) => 
-        (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)
-      ));
-    });
-    return () => { unsubAccounts(); unsubTransactions(); };
-  }, []);
-
-  const totalBalance = accounts.reduce((acc, accnt) => acc + (accnt.balance || 0), 0);
-  const cashAccounts = accounts.filter(a => a.type === 'cash');
-  const bankAccounts = accounts.filter(a => a.type === 'bank');
-
-  const handleAddAccount = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const newAccount = {
-      name: formData.get('name'),
-      type: formData.get('type'),
-      currency: curr,
-      balance: parseFloat(formData.get('initialBalance') as string) || 0,
-      initialBalance: parseFloat(formData.get('initialBalance') as string) || 0,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    try {
-      await addDoc(collection(db, "fin_accounts"), newAccount);
-      setIsAddAccountOpen(false);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleAddVoucher = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const amount = parseFloat(formData.get('amount') as string);
-    const accountId = formData.get('accountId') as string;
-    const toAccountId = formData.get('toAccountId') as string;
-    const description = formData.get('description') as string;
-    const date = formData.get('date') as string;
-
-    try {
-      const batch = writeBatch(db);
-      
-      const transRef = doc(collection(db, "fin_transactions"));
-      const voucherData = {
-        type: voucherType,
-        amount,
-        accountId,
-        toAccountId: voucherType === 'transfer' ? toAccountId : null,
-        description,
-        date: date || new Date().toISOString().split('T')[0],
-        createdAt: serverTimestamp(),
-      };
-      batch.set(transRef, voucherData);
-
-      // Update source account
-      const sourceAcc = accounts.find(a => a.id === accountId);
-      if (sourceAcc) {
-        const sourceRef = doc(db, "fin_accounts", accountId);
-        const newBalance = voucherType === 'receipt' ? sourceAcc.balance + amount : sourceAcc.balance - amount;
-        batch.update(sourceRef, { balance: newBalance, updatedAt: serverTimestamp() });
-      }
-
-      // If transfer, update target account
-      if (voucherType === 'transfer' && toAccountId) {
-        const targetAcc = accounts.find(a => a.id === toAccountId);
-        if (targetAcc) {
-          const targetRef = doc(db, "fin_accounts", toAccountId);
-          batch.update(targetRef, { balance: targetAcc.balance + amount, updatedAt: serverTimestamp() });
-        }
-      }
-
-      await batch.commit();
-      setIsVoucherOpen(false);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
+const AccountsView = memo(({ lang, currency, companyName }: { lang: 'ar' | 'en', currency?: string, companyName?: string }) => {
   return (
-    <div className="space-y-6">
-      <Card className="p-6 border-none shadow-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl relative overflow-hidden">
-        <div className="relative z-10">
-          <div className="flex justify-between items-start mb-8">
-            <div>
-              <p className="text-slate-400 text-xs font-black uppercase tracking-widest mb-1">{lang === 'ar' ? 'إجمالي الأرصدة المالية' : 'Total Financial Liquidity'}</p>
-              <h2 className="text-5xl font-black">{totalBalance.toLocaleString()} <span className="text-xl font-normal opacity-50">{curr}</span></h2>
-            </div>
-            <div className="flex gap-2">
-              <button 
-                onClick={() => { setVoucherType('receipt'); setIsVoucherOpen(true); }}
-                className="p-4 bg-emerald-500 hover:bg-emerald-600 rounded-2xl shadow-xl shadow-emerald-500/20 transition-all group"
-              >
-                <Plus size={24} className="group-hover:scale-110 transition-transform"/>
-              </button>
-              <button 
-                onClick={() => { setVoucherType('payment'); setIsVoucherOpen(true); }}
-                className="p-4 bg-rose-500 hover:bg-rose-600 rounded-2xl shadow-xl shadow-rose-500/20 transition-all group"
-              >
-                <Minus size={24} className="group-hover:scale-110 transition-transform"/>
-              </button>
-              <button 
-                onClick={() => { setVoucherType('transfer'); setIsVoucherOpen(true); }}
-                className="p-4 bg-indigo-500 hover:bg-indigo-600 rounded-2xl shadow-xl shadow-indigo-500/20 transition-all group"
-              >
-                <ArrowLeftRight size={24} className="group-hover:scale-110 transition-transform"/>
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-             <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                <p className="text-[10px] font-black text-white/30 uppercase mb-1">{lang === 'ar' ? 'النقدية بالصندوق' : 'Cash on Hand'}</p>
-                <p className="font-black text-emerald-400">{cashAccounts.reduce((s, a) => s + (a.balance || 0), 0).toLocaleString()} {curr}</p>
-             </div>
-             <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                <p className="text-[10px] font-black text-white/30 uppercase mb-1">{lang === 'ar' ? 'الأرصدة البنكية' : 'Bank Balances'}</p>
-                <p className="font-black text-indigo-400">{bankAccounts.reduce((s, a) => s + (a.balance || 0), 0).toLocaleString()} {curr}</p>
-             </div>
-             <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                <p className="text-[10px] font-black text-white/30 uppercase mb-1">{lang === 'ar' ? 'الحسابات النشطة' : 'Active Accounts'}</p>
-                <p className="font-black">{accounts.length}</p>
-             </div>
-             <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                <p className="text-[10px] font-black text-white/30 uppercase mb-1">{lang === 'ar' ? 'حركات اليوم' : 'Daily Entries'}</p>
-                <p className="font-black">{transactions.filter(t => t.date === new Date().toISOString().split('T')[0]).length}</p>
-             </div>
-          </div>
-        </div>
-        <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-          <PieChart size={240} className="rotate-12"/>
-        </div>
-      </Card>
-
-      <div className="flex gap-2 p-1 bg-slate-100 rounded-2xl w-fit">
-        {[
-          { id: 'overview', name: lang === 'ar' ? 'نظرة عامة' : 'Overview', icon: <LayoutDashboard size={14}/> },
-          { id: 'accounts', name: lang === 'ar' ? 'الحسابات والبنوك' : 'Accounts & Banks', icon: <Building2 size={14}/> },
-          { id: 'transactions', name: lang === 'ar' ? 'سجل الحركات' : 'Transactions', icon: <History size={14}/> },
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-tight flex items-center gap-2 transition-all ${activeTab === tab.id ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white/50'}`}
-          >
-            {tab.icon} {tab.name}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card className="lg:col-span-2 p-6 border-2 border-slate-50 shadow-sm rounded-3xl">
-             <div className="flex justify-between items-center mb-6">
-                <h3 className="font-black text-slate-800 uppercase tracking-widest text-xs">{lang === 'ar' ? 'توزيع الأرصدة' : 'Balance Distribution'}</h3>
-                <TrendingUp size={16} className="text-emerald-500"/>
-             </div>
-             <div className="space-y-4">
-                {accounts.sort((a, b) => b.balance - a.balance).slice(0, 5).map(acc => (
-                  <div key={acc.id} className="group cursor-pointer">
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-xs font-bold text-slate-600">{acc.name}</span>
-                      <span className="text-xs font-black text-slate-800">{acc.balance.toLocaleString()} {curr}</span>
-                    </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full rounded-full transition-all duration-500 ${acc.type === 'cash' ? 'bg-emerald-400' : 'bg-indigo-400'}`}
-                        style={{ width: `${Math.min(100, (acc.balance / (totalBalance || 1)) * 100)}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                ))}
-             </div>
-          </Card>
-          
-          <Card className="p-6 border-2 border-slate-50 shadow-sm rounded-3xl bg-indigo-600 text-white">
-             <h3 className="font-black uppercase tracking-widest text-xs text-white/50 mb-6">{lang === 'ar' ? 'إجراءات سريعة' : 'Quick Actions'}</h3>
-             <div className="grid grid-cols-1 gap-2">
-                <button 
-                  onClick={() => setIsAddAccountOpen(true)}
-                  className="w-full p-4 bg-white/10 hover:bg-white/20 rounded-2xl flex items-center justify-between transition-all"
-                >
-                  <span className="text-sm font-black">{lang === 'ar' ? 'فتح حساب / خزينة جديدة' : 'New Account/Safe'}</span>
-                  <PlusCircle size={18}/>
-                </button>
-                <div className="h-px bg-white/10 my-2"></div>
-                <button 
-                   onClick={() => { setVoucherType('transfer'); setIsVoucherOpen(true); }}
-                  className="w-full p-4 bg-white/10 hover:bg-white/20 rounded-2xl flex items-center justify-between transition-all"
-                >
-                  <span className="text-sm font-black">{lang === 'ar' ? 'تحويل بنكي / داخلي' : 'Internal Transfer'}</span>
-                  <ArrowLeftRight size={18}/>
-                </button>
-             </div>
-          </Card>
-        </div>
-      )}
-
-      {activeTab === 'accounts' && (
-        <Card className="p-0 border-2 border-slate-50 shadow-sm rounded-3xl overflow-hidden">
-          <div className="p-6 border-b flex justify-between items-center bg-white">
-            <h3 className="font-black text-slate-800 uppercase tracking-widest text-xs">{lang === 'ar' ? 'قائمة الحسابات المالية' : 'Accounts List'}</h3>
-            <button 
-              onClick={() => setIsAddAccountOpen(true)}
-              className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-100 transition-all font-black text-[10px] uppercase tracking-tighter"
-            >
-              + {lang === 'ar' ? 'إضافة حساب' : 'Add Account'}
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left rtl:text-right">
-              <thead className="bg-slate-50 text-slate-400 font-black uppercase text-[10px]">
-                <tr>
-                  <th className="p-6">ID</th>
-                  <th className="p-6">{lang === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                  <th className="p-6">{lang === 'ar' ? 'النوع' : 'Type'}</th>
-                  <th className="p-6 text-right rtl:text-left">{lang === 'ar' ? 'الرصيد الحالي' : 'Current Balance'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {accounts.map(acc => (
-                  <tr key={acc.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="p-6 font-mono text-[10px] text-slate-400">{acc.id.slice(0, 8)}</td>
-                    <td className="p-6 font-black text-slate-800">{acc.name}</td>
-                    <td className="p-6">
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${acc.type === 'cash' ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'}`}>
-                        {acc.type}
-                      </span>
-                    </td>
-                    <td className="p-6 text-right rtl:text-left font-black text-slate-900">{acc.balance.toLocaleString()} {curr}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {activeTab === 'transactions' && (
-        <Card className="p-0 border-2 border-slate-50 shadow-sm rounded-3xl overflow-hidden">
-          <div className="p-6 border-b flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white">
-            <h3 className="font-black text-slate-800 uppercase tracking-widest text-xs">{lang === 'ar' ? 'سجل الحركات' : 'Transaction History'}</h3>
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <Filter size={14} className="text-slate-400"/>
-              <select 
-                value={accountFilter}
-                className="text-[10px] font-black uppercase bg-slate-50 border-none rounded-lg p-2 outline-none focus:ring-2 focus:ring-indigo-100"
-                onChange={(e) => setAccountFilter(e.target.value)}
-                id="account-filter"
-              >
-                <option value="">{lang === 'ar' ? 'كل الحسابات' : 'All Accounts'}</option>
-                {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left rtl:text-right">
-              <thead className="bg-slate-50 text-slate-400 font-black uppercase text-[10px]">
-                <tr>
-                  <th className="p-6">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
-                  <th className="p-6">{lang === 'ar' ? 'النوع' : 'Type'}</th>
-                  <th className="p-6">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
-                  <th className="p-6">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
-                  <th className="p-6 text-right rtl:text-left">{lang === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {transactions.filter(t => {
-                  if (!accountFilter) return true;
-                  return t.accountId === accountFilter || t.toAccountId === accountFilter;
-                }).map(t => (
-                  <tr key={t.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="p-6 text-xs text-slate-500">{t.date}</td>
-                    <td className="p-6">
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${t.type === 'receipt' ? 'bg-emerald-50 text-emerald-600' : t.type === 'payment' ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600'}`}>
-                        {t.type}
-                      </span>
-                    </td>
-                    <td className="p-6 font-bold text-slate-700">
-                      {accounts.find(a => a.id === t.accountId)?.name} 
-                      {t.type === 'transfer' && ` → ${accounts.find(a => a.id === t.toAccountId)?.name}`}
-                    </td>
-                    <td className="p-6 text-slate-500 italic text-xs">{t.description}</td>
-                    <td className={`p-6 text-right rtl:text-left font-black ${t.type === 'receipt' ? 'text-emerald-600' : t.type === 'payment' ? 'text-rose-600' : 'text-slate-900'}`}>
-                      {t.type === 'payment' ? '-' : '+'}{t.amount.toLocaleString()} {curr}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* Add Account Modal */}
-      {isAddAccountOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-            <Card className="w-full max-w-md p-8 rounded-3xl shadow-2xl relative">
-              <button 
-                onClick={() => setIsAddAccountOpen(false)}
-                className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 transition-colors"
-                id="close-account-modal"
-              >
-                <X size={20}/>
-              </button>
-              <h3 className="text-2xl font-black text-slate-800 mb-6 uppercase tracking-tight">
-                {lang === 'ar' ? 'فتح حساب مالي' : 'New Financial Account'}
-              </h3>
-              <form onSubmit={handleAddAccount} className="space-y-4">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'اسم الحساب / البنك / الخزينة' : 'Account Name'}</label>
-                  <input name="name" required placeholder="Main Cash, QNB, etc." className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold"/>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'نوع الحساب' : 'Type'}</label>
-                    <select name="type" className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold">
-                      <option value="cash">{lang === 'ar' ? 'خزينة (نقدي)' : 'Cash / Safe'}</option>
-                      <option value="bank">{lang === 'ar' ? 'بنك' : 'Bank Account'}</option>
-                      <option value="other">{lang === 'ar' ? 'أخرى' : 'Other'}</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'الرصيد الافتتاحي' : 'Initial Balance'}</label>
-                    <input name="initialBalance" type="number" step="0.01" defaultValue="0" className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold"/>
-                  </div>
-                </div>
-                <button type="submit" className="w-full p-5 bg-indigo-600 text-white rounded-2xl font-black shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all uppercase mt-4">
-                   {lang === 'ar' ? 'حفظ الحساب' : 'Create Account'}
-                </button>
-              </form>
-            </Card>
-          </motion.div>
-        </div>
-      )}
-
-      {/* Voucher Modal */}
-      {isVoucherOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-            <Card className="w-full max-w-lg p-8 rounded-3xl shadow-2xl relative">
-              <button 
-                onClick={() => setIsVoucherOpen(false)}
-                className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 transition-colors"
-                id="close-voucher-modal"
-              >
-                <X size={20}/>
-              </button>
-              
-              <div className="flex gap-2 mb-8">
-                {['receipt', 'payment', 'transfer'].map(type => (
-                  <button 
-                    key={type}
-                    onClick={() => setVoucherType(type as any)}
-                    className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-tighter border-2 transition-all ${voucherType === type ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-400 border-slate-100'}`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-
-              <h3 className="text-2xl font-black text-slate-800 mb-6 uppercase tracking-tight">
-                {voucherType === 'receipt' ? (lang === 'ar' ? 'سند قبض جديد' : 'New Receipt Voucher') : 
-                 voucherType === 'payment' ? (lang === 'ar' ? 'سند صرف جديد' : 'New Payment Voucher') : 
-                 (lang === 'ar' ? 'أمر تحويل داخلي' : 'Internal Transfer Order')}
-              </h3>
-              
-              <form onSubmit={handleAddVoucher} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'الحساب' : 'Account'}</label>
-                    <select name="accountId" required className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold">
-                      <option value="">{lang === 'ar' ? 'اختر الحساب...' : 'Select Account'}</option>
-                      {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name} ({acc.balance})</option>)}
-                    </select>
-                  </div>
-                  {voucherType === 'transfer' && (
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'إلى الحساب' : 'To Account'}</label>
-                      <select name="toAccountId" required className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold text-indigo-600">
-                        <option value="">{lang === 'ar' ? 'اختر الحساب...' : 'Select Target'}</option>
-                        {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name} ({acc.balance})</option>)}
-                      </select>
-                    </div>
-                  )}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'المبلغ' : 'Amount'}</label>
-                    <input name="amount" type="number" step="0.01" required className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-black text-xl"/>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'التفاصيل والبيان' : 'Description / Remarks'}</label>
-                  <textarea name="description" rows={3} placeholder="..." className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-medium"></textarea>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{lang === 'ar' ? 'تاريخ الحركة' : 'Date'}</label>
-                  <input name="date" type="date" defaultValue={new Date().toISOString().split('T')[0]} className="w-full p-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold"/>
-                </div>
-
-                <button type="submit" className={`w-full p-5 text-white rounded-2xl font-black shadow-xl transition-all uppercase mt-4 ${voucherType === 'receipt' ? 'bg-emerald-600 shadow-emerald-100 hover:bg-emerald-700' : voucherType === 'payment' ? 'bg-rose-600 shadow-rose-100 hover:bg-rose-700' : 'bg-indigo-600 shadow-indigo-100 hover:bg-indigo-700'}`}>
-                   {lang === 'ar' ? 'تأكيد وترحيل الحركة' : 'Post & Confirm Transaction'}
-                </button>
-              </form>
-            </Card>
-          </motion.div>
-        </div>
-      )}
-    </div>
+    <FinancialAccountsSection
+      lang={lang}
+      currency={currency}
+      companyName={companyName}
+      onError={(err, path) => handleFirestoreError(err, OperationType.WRITE, path)}
+    />
   );
 });
 
@@ -7971,34 +10574,116 @@ const ReportsView = memo(({ lang, currency }: { lang: 'ar' | 'en', currency?: st
   );
 });
 
-function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, companyName, onSettingsUpdate, logoTimestamp, logoError, setLogoError, backgroundImage }: { lang: 'ar' | 'en', onLogout: () => void, logo: string, onLogoUpdate: (path: string) => void, user: User | null, systemUser: SystemUser | null, companyName: string, onSettingsUpdate: (name: string, currency: string) => void, logoTimestamp: number, logoError: boolean, setLogoError: (val: boolean) => void, backgroundImage: string | null }) {
+function Dashboard({ lang, setLang, onLogout, logo, onLogoUpdate, user, systemUser, userSettings, onUserSettingsSaved, companyName, onSettingsUpdate, logoTimestamp, logoError, setLogoError, backgroundImage }: { lang: 'ar' | 'en', setLang: (l: 'ar' | 'en') => void, onLogout: () => void, logo: string, onLogoUpdate: (path: string) => void, user: User | null, systemUser: SystemUser | null, userSettings: UserSettings | null, onUserSettingsSaved: (s: UserSettings) => void, companyName: string, onSettingsUpdate: (name: string, currency: string) => void, logoTimestamp: number, logoError: boolean, setLogoError: (val: boolean) => void, backgroundImage: string | null }) {
   const t = translations[lang];
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  const [accentColor, setAccentColor] = useState<string>(localStorage.getItem('accent_color') || 'emerald');
+  const [accentColor, setAccentColor] = useState<string>(userSettings?.accentColor || localStorage.getItem('accent_color') || 'emerald');
+
+  useEffect(() => {
+    if (userSettings?.accentColor) {
+      setAccentColor(userSettings.accentColor);
+    }
+  }, [userSettings?.accentColor]);
 
   useEffect(() => {
     localStorage.setItem('accent_color', accentColor);
-    const colors: Record<string, string> = {
-      indigo: '#6366f1',
-      emerald: '#10b981',
-      rose: '#f43f5e',
-      amber: '#f59e0b',
-      slate: '#475569',
-      violet: '#8b5cf6'
-    };
-    document.documentElement.style.setProperty('--primary', colors[accentColor] || colors.indigo);
+    document.documentElement.style.setProperty('--primary', (ACCENT_COLOR_HEX as Record<string, string>)[accentColor] || ACCENT_COLOR_HEX.indigo);
   }, [accentColor]);
 
   const hasPermission = useCallback((permission: string) => {
     if (!systemUser) return false;
     if (systemUser.role === 'admin') return true;
-    return systemUser.permissions?.includes(permission);
+    return Boolean(Array.isArray(systemUser.permissions) && systemUser.permissions.includes(permission));
   }, [systemUser]);
 
-  const [view, setView] = useState<'overview' | 'users' | 'settings' | 'sales' | 'purchases' | 'accounts' | 'inventory' | 'expenses' | 'suppliers' | 'customers' | 'held_sales' | 'reports' | 'safes' | 'categories' | 'warehouses' | 'transfers' | 'adjustments'>(
-    systemUser?.role === 'employee' ? 'sales' : 'overview'
+  const canEditCompanyLogo = useMemo(() => {
+    if (!systemUser) return false;
+    const roleKey = normalizeRole(systemUser.role);
+    return roleKey === 'admin' || roleKey === 'manager' || hasPermission('settings');
+  }, [systemUser, hasPermission]);
+
+  const [showLogoModal, setShowLogoModal] = useState(false);
+  const [heldSalesCount, setHeldSalesCount] = useState(0);
+  const [overviewPreviewInvoice, setOverviewPreviewInvoice] = useState<PreviewInvoiceData | null>(null);
+  const [overviewPreviewFormat, setOverviewPreviewFormat] = useState<PrintPaperFormat>("80mm");
+  const [overviewPreviewShowSend, setOverviewPreviewShowSend] = useState(false);
+  const [overviewSaleToDelete, setOverviewSaleToDelete] = useState<any>(null);
+  const [overviewDeleting, setOverviewDeleting] = useState(false);
+  const [overviewToast, setOverviewToast] = useState<string | null>(null);
+
+  type DashboardView = 'overview' | 'users' | 'settings' | 'my_settings' | 'hybrid_desktop' | 'sales' | 'purchases' | 'accounts' | 'inventory' | 'expenses' | 'suppliers' | 'customers' | 'held_sales' | 'reports' | 'safes' | 'categories' | 'warehouses' | 'transfers' | 'adjustments';
+
+  const canAccessView = useCallback((target: DashboardView): boolean => {
+    switch (target) {
+      case 'overview':
+      case 'my_settings':
+        return true;
+      case 'sales':
+      case 'held_sales':
+        return hasPermission('pos') || hasPermission('sales');
+      case 'purchases':
+        return hasPermission('purchases');
+      case 'accounts':
+        return hasPermission('accounts');
+      case 'inventory':
+      case 'adjustments':
+        return hasPermission('inventory');
+      case 'expenses':
+        return hasPermission('expenses');
+      case 'suppliers':
+        return hasPermission('suppliers');
+      case 'customers':
+        return hasPermission('customers');
+      case 'reports':
+        return hasPermission('reports');
+      case 'safes':
+        return hasPermission('safes');
+      case 'categories':
+        return hasPermission('categories');
+      case 'warehouses':
+        return hasPermission('warehouses');
+      case 'transfers':
+        return hasPermission('transfers');
+      case 'users':
+        return hasPermission('users');
+      case 'settings':
+      case 'hybrid_desktop':
+        return hasPermission('settings');
+      default:
+        return false;
+    }
+  }, [hasPermission]);
+
+  const getInitialView = useCallback((role?: string | null, preferred?: string | null): DashboardView => {
+    const validViews: DashboardView[] = [
+      'overview', 'my_settings', 'sales', 'held_sales', 'purchases', 'accounts',
+      'inventory', 'adjustments', 'expenses', 'suppliers', 'customers', 'reports',
+      'safes', 'categories', 'warehouses', 'transfers', 'users', 'settings', 'hybrid_desktop'
+    ];
+    if (preferred && validViews.includes(preferred as DashboardView)) {
+      if (canAccessView(preferred as DashboardView)) {
+        return preferred as DashboardView;
+      }
+    }
+    const norm = normalizeRole(role);
+    if (norm === 'cashier' && canAccessView('sales')) return 'sales';
+    if (norm === 'accountant' && canAccessView('accounts')) return 'accounts';
+    return 'overview';
+  }, [canAccessView]);
+
+  const [view, setView] = useState<DashboardView>(() =>
+    getInitialView(systemUser?.role, userSettings?.defaultView)
   );
+  const appliedDefaultViewUserRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (systemUser?.id && userSettings?.defaultView && appliedDefaultViewUserRef.current !== systemUser.id) {
+      appliedDefaultViewUserRef.current = systemUser.id;
+      setView(getInitialView(systemUser.role, userSettings.defaultView));
+    }
+  }, [systemUser?.id, systemUser?.role, userSettings?.defaultView, getInitialView]);
   const [heldSaleToResume, setHeldSaleToResume] = useState<any>(null);
+  const [saleToEditFromOverview, setSaleToEditFromOverview] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -8011,23 +10696,289 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
   });
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('erp_main_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('erp_main_sidebar_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
+  const [hybridPrefs, setHybridPrefs] = useState<HybridPreferences>(() => loadHybridPrefs());
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [localSyncStatus, setLocalSyncStatus] = useState<LocalFirstSyncStatus>({
+    pendingWritesCount: 0,
+    pendingCollections: [],
+    servingFromLocalCache: false,
+    lastSyncedAt: hybridPrefs.lastSyncAt,
+  });
+
+  // Apply persisted Hybrid Desktop network mode, protect IndexedDB storage, warm offline login cache, and track outbox sync
+  useEffect(() => {
+    if (hybridPrefs.mode === 'local-offline') {
+      applyHybridNetworkMode('local-offline').catch(() => {});
+    }
+    requestPersistentStorage().catch(() => {});
+    getDocs(query(collection(db, "users"), limit(50))).catch(() => {});
+
+    const unsubSync = subscribeLocalFirstSyncStatus((status) => {
+      setLocalSyncStatus(status);
+    });
+
+    const handleOnline = () => {
+      if (loadHybridPrefs().mode !== 'local-offline') {
+        forceCloudSyncNow()
+          .then((ts) => {
+            const next = { ...loadHybridPrefs(), lastSyncAt: ts };
+            saveHybridPrefs(next);
+            setHybridPrefs(next);
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      unsubSync();
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
+  // Global Hybrid Desktop Accounting Keyboard Shortcuts (Ctrl+K, Alt+S, F1-F9)
+  useEffect(() => {
+    if (!hybridPrefs.shortcutsEnabled) return;
+    const handleGlobalKeys = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey || e.altKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+      if (e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        forceCloudSyncNow()
+          .then((ts) => {
+            const next = { ...loadHybridPrefs(), mode: 'hybrid-auto' as const, lastSyncAt: ts };
+            saveHybridPrefs(next);
+            setHybridPrefs(next);
+            setOverviewToast(lang === 'ar' ? 'تمت المزامنة السحابية بنجاح' : 'Cloud sync completed');
+            setTimeout(() => setOverviewToast(null), 2600);
+          })
+          .catch(() => {});
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping && !e.key.startsWith('F')) return;
+
+      if (e.key === 'F1' && (hasPermission('pos') || hasPermission('sales'))) {
+        e.preventDefault();
+        setView('sales');
+      } else if (e.key === 'F2' && (hasPermission('pos') || hasPermission('sales'))) {
+        e.preventDefault();
+        setView('held_sales');
+      } else if (e.key === 'F3' && hasPermission('purchases')) {
+        e.preventDefault();
+        setView('purchases');
+      } else if (e.key === 'F4' && hasPermission('customers')) {
+        e.preventDefault();
+        setView('customers');
+      } else if (e.key === 'F6' && hasPermission('accounts')) {
+        e.preventDefault();
+        setView('accounts');
+      } else if (e.key === 'F7' && hasPermission('reports')) {
+        e.preventDefault();
+        setView('reports');
+      } else if (e.key === 'F8' && hasPermission('suppliers')) {
+        e.preventDefault();
+        setView('suppliers');
+      } else if (e.key === 'F9' && hasPermission('expenses')) {
+        e.preventDefault();
+        setView('expenses');
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeys);
+    return () => window.removeEventListener('keydown', handleGlobalKeys);
+  }, [hybridPrefs.shortcutsEnabled, hasPermission, lang]);
+
+  const commandPaletteItems = useMemo<CommandPaletteItem[]>(() => {
+    const isAr = lang === 'ar';
+    const items: CommandPaletteItem[] = [
+      {
+        id: 'nav-overview',
+        label: isAr ? 'الصفحة الرئيسية' : 'Home Dashboard',
+        category: isAr ? 'شاشة' : 'Module',
+        onSelect: () => setView('overview'),
+      },
+    ];
+    if (hasPermission('settings')) {
+      items.push(
+        {
+          id: 'nav-hybrid',
+          label: isAr ? 'النظام المحاسبي الهجين (سطح المكتب والمزامنة)' : 'Hybrid Desktop Accounting & Sync',
+          category: isAr ? 'سطح المكتب' : 'Desktop',
+          onSelect: () => setView('hybrid_desktop'),
+        },
+        {
+          id: 'act-sync',
+          label: isAr ? 'مزامنة البيانات المحلية مع السحابة الآن' : 'Force Cloud Sync Now',
+          category: isAr ? 'إجراء' : 'Action',
+          shortcut: 'Alt+S',
+          onSelect: () => {
+            forceCloudSyncNow()
+              .then((ts) => {
+                const next = { ...loadHybridPrefs(), mode: 'hybrid-auto' as const, lastSyncAt: ts };
+                saveHybridPrefs(next);
+                setHybridPrefs(next);
+              })
+              .catch(() => {});
+          },
+        }
+      );
+    }
+    if (hasPermission('pos') || hasPermission('sales')) {
+      items.push(
+        {
+          id: 'nav-sales',
+          label: isAr ? 'شاشة المبيعات ونقطة البيع (POS)' : 'Sales & POS',
+          category: isAr ? 'شاشة' : 'Module',
+          shortcut: 'F1',
+          onSelect: () => setView('sales'),
+        },
+        {
+          id: 'nav-held',
+          label: isAr ? 'حجوزات الفواتير (إكسل)' : 'Held Invoices',
+          category: isAr ? 'شاشة' : 'Module',
+          shortcut: 'F2',
+          onSelect: () => setView('held_sales'),
+        }
+      );
+    }
+    if (hasPermission('purchases')) {
+      items.push({
+        id: 'nav-purchases',
+        label: isAr ? 'إدارة المشتريات (إكسل)' : 'Purchases',
+        category: isAr ? 'شاشة' : 'Module',
+        shortcut: 'F3',
+        onSelect: () => setView('purchases'),
+      });
+    }
+    if (hasPermission('customers')) {
+      items.push({
+        id: 'nav-customers',
+        label: isAr ? 'قسم العملاء (صفحات إكسل)' : 'Customers (Excel)',
+        category: isAr ? 'شاشة' : 'Module',
+        shortcut: 'F4',
+        onSelect: () => setView('customers'),
+      });
+    }
+    if (hasPermission('accounts')) {
+      items.push({
+        id: 'nav-accounts',
+        label: isAr ? 'الحسابات المالية والخزينة' : 'Financial Accounts',
+        category: isAr ? 'شاشة' : 'Module',
+        shortcut: 'F6',
+        onSelect: () => setView('accounts'),
+      });
+    }
+    if (hasPermission('reports')) {
+      items.push({
+        id: 'nav-reports',
+        label: isAr ? 'التقارير والطباعة PDF' : 'Reports & PDF',
+        category: isAr ? 'شاشة' : 'Module',
+        shortcut: 'F7',
+        onSelect: () => setView('reports'),
+      });
+    }
+    if (hasPermission('suppliers')) {
+      items.push({
+        id: 'nav-suppliers',
+        label: isAr ? 'سجل الموردين (إكسل)' : 'Suppliers',
+        category: isAr ? 'شاشة' : 'Module',
+        shortcut: 'F8',
+        onSelect: () => setView('suppliers'),
+      });
+    }
+    if (hasPermission('expenses')) {
+      items.push({
+        id: 'nav-expenses',
+        label: isAr ? 'المصروفات (إكسل)' : 'Expenses',
+        category: isAr ? 'شاشة' : 'Module',
+        shortcut: 'F9',
+        onSelect: () => setView('expenses'),
+      });
+    }
+    if (hasPermission('inventory')) {
+      items.push({
+        id: 'nav-inventory',
+        label: isAr ? 'المخزن والأصناف' : 'Inventory & Items',
+        category: isAr ? 'شاشة' : 'Module',
+        onSelect: () => setView('inventory'),
+      });
+    }
+    if (hasPermission('customers')) {
+      customers.slice(0, 40).forEach((c) => {
+        if (c.name) {
+          items.push({
+            id: `cust-${c.id}`,
+            label: `${c.name}${c.phone ? ` (${c.phone})` : ''}`,
+            category: isAr ? 'عميل' : 'Customer',
+            onSelect: () => setView('customers'),
+          });
+        }
+      });
+    }
+    if (hasPermission('inventory')) {
+      products.slice(0, 40).forEach((p) => {
+        if (p.name) {
+          items.push({
+            id: `prod-${p.id}`,
+            label: `${p.name}${p.barcode ? ` · ${p.barcode}` : ''}`,
+            category: isAr ? 'صنف' : 'Item',
+            onSelect: () => setView('inventory'),
+          });
+        }
+      });
+    }
+    return items;
+  }, [lang, hasPermission, customers, products]);
   const filteredResults = useMemo(() => {
     if (!searchQuery) return [];
     const q = searchQuery.toLowerCase();
     
-    // Search Products, Customers, Suppliers, Invoices
-    const p = products.filter(item => item.name?.toLowerCase().includes(q) || item.barcode?.includes(q));
-    const c = customers.filter(item => item.name?.toLowerCase().includes(q) || item.phone?.includes(q));
-    const s = suppliers.filter(item => item.name?.toLowerCase().includes(q));
-    const i = summary.recentInvoices.filter((item: any) => item.invoiceNo?.toString().includes(q));
+    // Search only collections permitted for this user
+    const p = hasPermission('inventory')
+      ? products.filter(item => item.name?.toLowerCase().includes(q) || item.barcode?.includes(q))
+      : [];
+    const c = hasPermission('customers')
+      ? customers.filter(item => item.name?.toLowerCase().includes(q) || item.phone?.includes(q))
+      : [];
+    const s = hasPermission('suppliers')
+      ? suppliers.filter(item => item.name?.toLowerCase().includes(q))
+      : [];
+    const i = (hasPermission('pos') || hasPermission('sales'))
+      ? summary.recentInvoices.filter((item: any) => item.invoiceNo?.toString().includes(q))
+      : [];
 
     return [
-        ...p.map(x => ({ type: 'Product', name: x.name, id: x.id, view: 'inventory' })),
-        ...c.map(x => ({ type: 'Customer', name: x.name, id: x.id, view: 'customers' })),
-        ...s.map(x => ({ type: 'Supplier', name: x.name, id: x.id, view: 'suppliers' })),
-        ...i.map(x => ({ type: 'Invoice', name: '#' + x.invoiceNo, id: x.id, view: 'sales' }))
+        ...p.map(x => ({ type: lang === 'ar' ? 'صنف' : 'Product', name: x.name, id: x.id, view: 'inventory' })),
+        ...c.map(x => ({ type: lang === 'ar' ? 'عميل' : 'Customer', name: x.name, id: x.id, view: 'customers' })),
+        ...s.map(x => ({ type: lang === 'ar' ? 'مورد' : 'Supplier', name: x.name, id: x.id, view: 'suppliers' })),
+        ...i.map(x => ({ type: lang === 'ar' ? 'فاتورة' : 'Invoice', name: '#' + x.invoiceNo, id: x.id, view: 'sales' }))
     ];
-  }, [searchQuery, products, customers, suppliers, summary.recentInvoices]);
+  }, [searchQuery, products, customers, suppliers, summary.recentInvoices, hasPermission, lang]);
 
   useEffect(() => {
     const unsubSales = onSnapshot(collection(db, "sales"), (snapshot) => {
@@ -8082,6 +11033,10 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
         setSuppliers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (err) => handleFirestoreError(err, OperationType.GET, "suppliers"));
 
+    const unsubHeldSales = onSnapshot(collection(db, "held_sales"), (snapshot) => {
+        setHeldSalesCount(snapshot.size);
+    });
+
     return () => { 
       unsubSales(); 
       unsubPurchases(); 
@@ -8091,6 +11046,7 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
       unsubProducts();
       unsubCustomers();
       unsubSuppliers();
+      unsubHeldSales();
     };
   }, []);
 
@@ -8151,101 +11107,118 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
     });
   };
 
+  const effectiveBackgroundImage = userSettings?.backgroundImage || backgroundImage;
+  const bgModeClass =
+    userSettings?.background === 'dark'
+      ? 'bg-slate-900'
+      : userSettings?.background === 'minimal'
+        ? 'bg-white'
+        : 'bg-gradient-to-br from-[#ECF7F3] via-[#F2F7FC] to-[#E5F2EE]';
+  const currentRoleDef = getRoleDefinition(systemUser?.role);
+
   return (
-    <div className={`min-h-screen ${backgroundImage ? '' : 'bg-[#F8FAFC]'} font-sans ${dir === 'rtl' ? 'text-right' : 'text-left'}`} dir={dir} style={backgroundImage ? { backgroundImage: `url(${backgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' } : {}}>
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-100 px-4 py-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
-        <div className="max-w-[1600px] mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-6">
+    <div className={`min-h-screen ${effectiveBackgroundImage ? '' : bgModeClass} font-sans ${dir === 'rtl' ? 'text-right' : 'text-left'}`} dir={dir} style={effectiveBackgroundImage ? { backgroundImage: `url(${effectiveBackgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' } : {}}>
+      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-teal-100/80 px-3 sm:px-5 py-2.5 sm:py-3 shadow-[0_2px_12px_rgba(15,118,110,0.06)]">
+        <div className={`${view === 'sales' || hybridPrefs.desktopWideLayout ? 'max-w-full' : 'max-w-[1600px]'} mx-auto flex items-center justify-between gap-2 sm:gap-3`}>
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label={lang === 'ar' ? 'فتح القائمة الرئيسية' : 'Open menu'}
+              className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+            >
+              <Menu size={20} />
+            </button>
             <button 
               onClick={() => setView('overview')}
-              className="flex items-center gap-2.5 transition-transform active:scale-95 shrink-0"
+              className="flex items-center gap-2 sm:gap-3 transition-transform active:scale-95 shrink-0 min-w-0"
             >
               {logo && !logoError ? (
                 <img 
-                  src={`${logo}?t=${logoTimestamp}`} 
+                  src={getLogoSrc(logo, logoTimestamp)} 
                   alt="Logo" 
-                  className="h-9 w-auto object-contain filter drop-shadow-sm" 
+                  referrerPolicy="no-referrer"
+                  className="h-10 sm:h-12 lg:h-14 max-w-[130px] sm:max-w-[190px] w-auto object-contain rounded-xl filter drop-shadow-md" 
                   onError={() => setLogoError(true)}
                 />
               ) : (
-                <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-indigo-100 shadow-lg">
-                  <Building2 size={20} />
+                <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 bg-gradient-to-br from-teal-600 to-emerald-600 rounded-2xl flex items-center justify-center text-white shadow-teal-200/70 shadow-lg shrink-0">
+                  <Building2 size={22} />
                 </div>
               )}
-              <span className="font-bold text-xl tracking-tight text-slate-900 hidden sm:block">{companyName || t.title}</span>
+              <span className="font-bold text-base sm:text-lg lg:text-xl tracking-tight text-slate-900 hidden sm:block whitespace-nowrap">{companyName || t.title}</span>
             </button>
-            <nav className="hidden xl:flex items-center gap-1 bg-slate-100/50 p-1 rounded-xl border border-slate-100">
+            <nav className="hidden lg:flex items-center gap-2 text-xs font-extrabold">
               <button 
                 onClick={() => setView('overview')}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'overview' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+                className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${view === 'overview' ? 'bg-teal-600 text-white' : 'text-teal-800 hover:bg-teal-50'}`}
               >
                 {t.home}
               </button>
-              {hasPermission('pos') && (
-                <button 
-                  onClick={() => setView('sales')}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'sales' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-                >
-                  {t.sales}
-                </button>
-              )}
-              {hasPermission('inventory') && (
-                <button 
-                  onClick={() => setView('inventory')}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'inventory' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-                >
-                  {t.warehouses}
-                </button>
-              )}
-              {hasPermission('expenses') && (
-                <button 
-                  onClick={() => setView('expenses')}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'expenses' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-                >
-                   {lang === 'ar' ? 'المصروفات' : 'Expenses'}
-                </button>
-              )}
-              {hasPermission('users') && (
-                <button 
-                  onClick={() => setView('users')}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'users' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-                >
-                  {t.users}
-                </button>
+              {(hasPermission('pos') || hasPermission('sales')) && (
+                <>
+                  <button 
+                    onClick={() => setView('sales')}
+                    className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${view === 'sales' ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:bg-emerald-50'}`}
+                  >
+                    {t.sales}
+                  </button>
+                  <button 
+                    onClick={() => setView('held_sales')}
+                    className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors flex items-center gap-1.5 ${view === 'held_sales' ? 'bg-amber-500 text-white' : 'text-amber-700 hover:bg-amber-50'}`}
+                  >
+                    <Clock size={13} />
+                    <span>{lang === 'ar' ? 'الحجوزات' : 'Held'}</span>
+                    {heldSalesCount > 0 && (
+                      <span className={`font-mono tabular-nums text-[11px] font-black ${view === 'held_sales' ? 'text-white' : 'text-amber-700'}`}>
+                        ({heldSalesCount})
+                      </span>
+                    )}
+                  </button>
+                </>
               )}
               {hasPermission('reports') && (
                 <button 
                   onClick={() => setView('reports')}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'reports' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${view === 'reports' ? 'bg-indigo-600 text-white' : 'text-indigo-700 hover:bg-indigo-50'}`}
                 >
                   {lang === 'ar' ? 'التقارير' : 'Reports'}
-                </button>
-              )}
-              {hasPermission('settings') && (
-                <button 
-                  onClick={() => setView('settings')}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${view === 'settings' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-                >
-                  {t.settings}
                 </button>
               )}
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2.5 px-3 py-1.5 bg-slate-50 rounded-xl border border-slate-100">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-600 whitespace-nowrap shrink-0 transition-colors"
+              title={lang === 'ar' ? 'لوحة الأوامر السريعة (Ctrl+K)' : 'Quick Command Launcher (Ctrl+K)'}
+            >
+              <Command size={13} />
+              <span className="font-mono text-[11px]">Ctrl+K</span>
+            </button>
+            <div className="hidden md:block">
+              <PWAInstallButton lang={lang} compact showDesktopFallback />
+            </div>
+            <button
+              onClick={() => setView('my_settings')}
+              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all active:scale-95 ${view === 'my_settings' ? 'bg-indigo-50 border-indigo-200 ring-2 ring-indigo-100' : 'bg-slate-50 border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/40'}`}
+              title={lang === 'ar' ? 'إعداداتي الخاصة للنظام' : 'My Personal System Settings'}
+            >
               <div className="text-right hidden sm:block">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none mb-1">{systemUser?.role === 'admin' ? (lang === 'ar' ? 'مسؤول' : 'Admin') : (lang === 'ar' ? 'موظف' : 'Staff')}</p>
-                <p className="text-xs font-bold text-slate-700 leading-none">{systemUser?.fullName || user?.displayName?.split(' ')[0] || 'User'}</p>
+                <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider leading-none mb-1">{getRoleLabel(systemUser?.role, lang)}</p>
+                <p className="text-xs font-bold text-slate-700 leading-none">{systemUser?.fullName || systemUser?.username || user?.displayName?.split(' ')[0] || 'User'}</p>
               </div>
               {user?.photoURL ? (
                 <img src={user.photoURL} alt="User" className="w-8 h-8 rounded-lg border-2 border-white shadow-sm" />
               ) : (
-                <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-black shadow-sm">
-                  {(systemUser?.fullName || user?.displayName || 'U').charAt(0).toUpperCase()}
+                <div className={`w-8 h-8 rounded-lg ${currentRoleDef.badgeClass} text-white flex items-center justify-center text-xs font-black shadow-sm`}>
+                  {(systemUser?.fullName || systemUser?.username || user?.displayName || 'U').charAt(0).toUpperCase()}
                 </div>
               )}
-            </div>
+              <Settings2 size={15} className="text-slate-400 hidden md:block" />
+            </button>
             <button 
               onClick={onLogout}
               className="p-2.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
@@ -8257,193 +11230,400 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
         </div>
       </header>
 
-      <div className="max-w-[1600px] mx-auto px-4 py-8 flex flex-col lg:flex-row gap-10 items-start">
-        <main className="flex-1 space-y-10 w-full">
+      <div className="flex items-start min-h-[calc(100dvh-69px)] xl:min-h-[calc(100dvh-73px)]">
+        <MainSidebar
+          lang={lang}
+          currentView={view}
+          onNavigate={(v) => setView(v)}
+          hasPermission={hasPermission}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapse}
+          heldSalesCount={heldSalesCount}
+          customersCount={customers.length}
+          suppliersCount={suppliers.length}
+          productsCount={products.length}
+          onLogout={onLogout}
+        />
+
+        <div className={`flex-1 min-w-0 ${view === 'sales' || hybridPrefs.desktopWideLayout ? 'max-w-full px-3 sm:px-5 py-4 sm:py-5' : 'max-w-[1600px] px-3 sm:px-6 py-5 sm:py-8'} mx-auto flex flex-col xl:flex-row gap-6 xl:gap-8 items-start pb-24 lg:pb-8`}>
+          <main className="flex-1 space-y-6 sm:space-y-10 w-full min-w-0">
           {view === 'overview' ? (
-            <div className="animate-in fade-in-0 zoom-in-95 duration-1000">
-              {/* Quick Stats removed from here as they moved to Sidebar */}
-              <div className="relative overflow-hidden rounded-[3rem] bg-slate-950 px-8 py-16 md:px-16 md:py-24 text-white shadow-2xl shadow-slate-200 mb-12 border border-white/5">
-                <div className="absolute top-0 right-0 -translate-y-12 translate-x-12 w-96 h-96 bg-emerald-500 rounded-full blur-[120px] opacity-10"></div>
-                <div className="absolute bottom-0 left-0 translate-y-12 -translate-x-12 w-64 h-64 bg-violet-400 rounded-full blur-[100px] opacity-10"></div>
-                
-                <div className="relative z-10 grid md:grid-cols-2 items-center gap-12">
-                  <div className="space-y-6">
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.5 }}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full border border-white/10 text-xs font-bold tracking-wider uppercase text-indigo-200"
-                    >
-                      <Zap size={14} className="text-amber-400" />
-                      {lang === 'ar' ? 'نظام إدارة متكامل' : 'Global Management System'}
-                    </motion.div>
+            <div className="animate-in fade-in-0 zoom-in-95 duration-700">
+              {/* Luminous Mint-Teal Hero Banner with High-Contrast Dark Typography & Enlarged Logo */}
+              <div
+                className="relative overflow-hidden rounded-3xl sm:rounded-[2.5rem] bg-[#E3F6EF] px-5 py-7 sm:px-10 sm:py-12 md:px-12 md:py-14 text-[#0F2933] shadow-xl shadow-teal-900/10 mb-6 sm:mb-10 border border-[#BCE5D6]"
+                style={{ background: 'linear-gradient(135deg, #DCF4EC 0%, #F1FBF8 52%, #D7EFE7 100%)' }}
+              >
+                <div className="relative z-10 grid md:grid-cols-12 items-center gap-6 md:gap-10">
+                  <div className="md:col-span-6 space-y-4 sm:space-y-5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-extrabold text-[#0F766E]">
+                      <Zap size={16} className="text-amber-500 shrink-0" />
+                      <span>{lang === 'ar' ? 'نظام إدارة متكامل' : 'Integrated ERP Platform'}</span>
+                      <span aria-hidden="true" className="text-[#0F766E]/50">·</span>
+                      <span className="text-[#0369A1]">{lang === 'ar' ? 'لوحة التحكم الرئيسية' : 'Executive Dashboard'}</span>
+                    </div>
                     
-                    <h1 className="text-4xl md:text-6xl lg:text-7xl font-black leading-[1.1] tracking-tight">
+                    <h1 className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-black leading-[1.18] tracking-tight text-[#0B252C]">
                       {lang === 'ar' ? 'أهلاً بك في' : 'Welcome to'} <br/>
-                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-indigo-300">
+                      <span className="text-[#047857]">
                         {companyName || "SAM ERP"}
                       </span>
                     </h1>
                     
-                    <p className="text-lg md:text-xl text-indigo-100/70 max-w-lg leading-relaxed">
+                    <p className="text-sm sm:text-base lg:text-lg font-bold text-[#1E464A] max-w-lg leading-relaxed">
                       {localStorage.getItem('system_slogan') || summary?.settings?.slogan || (lang === 'ar' ? 'حلول ذكية لإدارة أعمالك بكل سهولة وأمان' : 'Smart solutions to manage your business with ease and security')}
                     </p>
 
-                    <div className="flex flex-wrap gap-4 pt-4">
-                      <button 
-                        onClick={() => setView('sales')}
-                        className="bg-emerald-500 text-white px-8 py-4 rounded-2xl font-bold transition-all hover:bg-emerald-400 active:scale-95 shadow-xl shadow-emerald-950/40 flex items-center gap-3"
-                      >
-                        <ShoppingCart size={20} />
-                        {t.sales}
-                      </button>
-                      <button 
-                        onClick={() => setView('reports')}
-                        className="bg-white/10 backdrop-blur-md text-white px-8 py-4 rounded-2xl font-bold transition-all hover:bg-white/20 active:scale-95 border border-white/10 flex items-center gap-3"
-                      >
-                        <BarChart3 size={20} />
-                        {lang === 'ar' ? 'عرض التقارير' : 'View Reports'}
-                      </button>
+                    <div className="flex flex-wrap gap-3 pt-1 sm:pt-2">
+                      {(hasPermission('pos') || hasPermission('sales')) && (
+                        <button 
+                          onClick={() => setView('sales')}
+                          className="flex-1 sm:flex-none min-h-[44px] bg-[#059669] hover:bg-[#047857] text-white px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl font-extrabold transition-all active:scale-95 shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2.5 whitespace-nowrap"
+                        >
+                          <ShoppingCart size={20} />
+                          {t.sales}
+                        </button>
+                      )}
+                      {hasPermission('reports') && (
+                        <button 
+                          onClick={() => setView('reports')}
+                          className="flex-1 sm:flex-none min-h-[44px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl font-extrabold transition-all active:scale-95 shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2.5 whitespace-nowrap"
+                        >
+                          <BarChart3 size={20} />
+                          {lang === 'ar' ? 'عرض التقارير' : 'View Reports'}
+                        </button>
+                      )}
                     </div>
                   </div>
                   
-                  <div className="hidden md:flex justify-center">
+                  <div className="md:col-span-6 flex justify-center md:justify-end">
                     <motion.div 
                       key={view}
-                      initial={{ opacity: 0, rotate: -5, scale: 0.9 }}
-                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                      className="relative w-full max-w-sm aspect-square bg-white/5 backdrop-blur-2xl rounded-[3rem] border border-white/10 p-8 flex items-center justify-center shadow-inner"
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      onClick={() => canEditCompanyLogo && setShowLogoModal(true)}
+                      className={`group relative w-full max-w-[230px] sm:max-w-[330px] md:max-w-[380px] lg:max-w-[430px] xl:max-w-[490px] aspect-square bg-white rounded-3xl sm:rounded-[2.5rem] border-2 border-[#BDE5D7] p-4 sm:p-5 flex flex-col items-center justify-center shadow-2xl shadow-teal-900/10 transition-all ${canEditCompanyLogo ? 'cursor-pointer hover:border-[#059669] hover:shadow-emerald-900/15' : ''}`}
                     >
                        {logo && !logoError ? (
-                         <img src={`${logo}?t=${logoTimestamp}`} alt="Logo" className="w-full h-auto object-contain max-h-[80%] drop-shadow-2xl" />
+                         <img
+                           src={getLogoSrc(logo, logoTimestamp)}
+                           alt="Logo"
+                           referrerPolicy="no-referrer"
+                           onError={() => setLogoError(true)}
+                           className="w-[92%] h-[92%] max-h-[86%] object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-105"
+                         />
                        ) : (
-                         <Building2 size={120} className="text-white/20" />
+                         <div className="flex flex-col items-center gap-4 text-center">
+                           <Building2 size={120} className="text-[#0F766E]/35 transition-transform duration-300 group-hover:scale-105" />
+                           {canEditCompanyLogo && (
+                             <span className="text-sm font-bold text-[#0F766E]">
+                               {lang === 'ar' ? 'اضغط لإضافة شعار الشركة' : 'Click to add company logo'}
+                             </span>
+                           )}
+                         </div>
+                       )}
+
+                       {canEditCompanyLogo && (
+                         <button
+                           type="button"
+                           onClick={(e) => {
+                             e.stopPropagation();
+                             setShowLogoModal(true);
+                           }}
+                           className="mt-3 md:mt-0 md:absolute md:bottom-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-black shadow-lg transition-all active:scale-95"
+                         >
+                           <UploadIcon size={14} />
+                           {logo && !logoError
+                             ? (lang === 'ar' ? 'تغيير شعار الشركة' : 'Change Logo')
+                             : (lang === 'ar' ? 'رفع شعار الشركة' : 'Upload Logo')}
+                         </button>
                        )}
                     </motion.div>
                   </div>
                 </div>
               </div>
 
-              <div className="grid lg:grid-cols-3 gap-8">
-                {/* Recent Invoices Section */}
-                <div className="lg:col-span-2">
-                  <div className="flex items-center justify-between mb-6 px-2">
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-                       <div className="w-2 h-8 bg-emerald-600 rounded-full"></div>
-                       {t.invoices}
-                    </h2>
-                    <button 
-                      onClick={() => setView('reports')}
-                      className="text-emerald-600 text-sm font-bold hover:underline"
-                    >
-                      {lang === 'ar' ? 'عرض الكل' : 'View All'}
-                    </button>
-                  </div>
-                  
-                  <Card className="border-none shadow-[0_20px_50px_rgba(0,0,0,0.04)] rounded-[2.5rem] overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="bg-slate-50/50">
-                            <th className="px-6 py-5 text-right text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none">{t.invoiceTable[0]}</th>
-                            <th className="px-6 py-5 text-right text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none">{t.invoiceTable[3]}</th>
-                            <th className="px-6 py-5 text-right text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none">{t.invoiceTable[4]}</th>
-                            <th className="px-6 py-5 text-center text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none">{t.actions}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50/50">
-                          {summary?.recentInvoices?.map((inv: any) => (
-                            <tr key={inv.id} className="hover:bg-slate-50/30 transition-colors group">
-                              <td className="px-6 py-5">
-                                <div className="flex flex-col">
-                                  <span className="font-mono font-black text-emerald-600">#{inv.invoiceNo}</span>
-                                  <span className="text-[10px] text-slate-400 font-bold">{inv.createdAt?.seconds ? new Date(inv.createdAt.seconds * 1000).toLocaleDateString() : ''}</span>
-                                </div>
-                              </td>
-                              <td className="px-6 py-5">
-                                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${inv.status === 'returned' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
-                                  <div className={`w-1 h-1 rounded-full ${inv.status === 'returned' ? 'bg-rose-500' : 'bg-emerald-500'}`}></div>
-                                  {inv.status === 'returned' ? (lang === 'ar' ? 'مرتجع' : 'Returned') : (lang === 'ar' ? 'مكتمل' : 'Paid')}
-                                </span>
-                              </td>
-                              <td className="px-6 py-5">
-                                <div className="text-right">
-                                  <span className={`text-lg font-black tracking-tight ${inv.status === 'returned' ? 'text-slate-300 line-through' : 'text-slate-900'}`}>
-                                    {(inv.amount || inv.total || 0).toLocaleString()}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 mr-1 font-bold">{summary?.currency}</span>
-                                </div>
-                              </td>
-                              <td className="px-6 py-5">
-                                <div className="flex justify-center items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                   <button className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"><Printer size={16}/></button>
-                                   <button className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"><Trash2 size={16}/></button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </Card>
-                </div>
-
-                {/* Search & Shortcuts Section */}
-                <div className="space-y-6">
-                  <h2 className="text-2xl font-black text-slate-900 tracking-tight px-2 flex items-center gap-3">
-                    <Search size={24} className="text-slate-300" />
-                    {lang === 'ar' ? 'البحث الذكي' : 'Smart Finder'}
-                  </h2>
-                  <Card className="border-none shadow-[0_20px_50px_rgba(0,0,0,0.04)] rounded-[2.5rem] p-6 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-full blur-3xl -translate-y-16 translate-x-16"></div>
-                    <div className="relative group">
-                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-emerald-600" size={18}/>
-                      <input 
-                         className="w-full pl-11 pr-4 py-4 rounded-2xl text-sm bg-slate-50 border border-slate-100 focus:ring-2 focus:ring-emerald-100 outline-none transition-all font-bold"
-                         placeholder={lang === 'ar' ? 'ابحث عن أي شيء...' : 'Search for anything...'}
-                         value={searchQuery}
-                         onChange={(e) => setSearchQuery(e.target.value)}
-                      />
-                      {filteredResults.length > 0 && (
-                        <div className="absolute top-full mt-2 left-0 w-full bg-white border border-slate-100 rounded-2xl shadow-2xl z-50 p-2 max-h-80 overflow-y-auto animate-in fade-in slide-in-from-top-2">
-                           {filteredResults.map((res: any) => (
-                              <div key={res.id} onClick={() => { setView(res.view as any); setSearchQuery(""); }} className="p-3 hover:bg-emerald-50 cursor-pointer text-sm rounded-xl flex justify-between items-center group transition-colors">
-                                 <div className="flex items-center gap-3">
-                                   <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><Box size={14}/></div>
-                                   <span className="font-bold text-slate-700 group-hover:text-emerald-600">{res.name}</span>
-                                 </div>
-                                 <span className="text-[9px] font-black uppercase text-slate-400 bg-slate-50 px-2.5 py-1 rounded-full group-hover:bg-emerald-100 group-hover:text-emerald-600 transition-colors">{res.type}</span>
-                              </div>
-                           ))}
+              {/* Mobile & Tablet Quick KPIs Strip (shown below Hero on < xl screens, filtered by permissions) */}
+              {(() => {
+                const mobileKpis = [
+                  { visible: hasPermission('pos') || hasPermission('sales') || hasPermission('reports'), label: lang === 'ar' ? 'فواتير حديثة' : 'Recent Sales', value: summary.recentInvoices?.length || 0, icon: <FileText size={18} />, iconCls: 'bg-violet-50 text-violet-600' },
+                  { visible: hasPermission('inventory'), label: lang === 'ar' ? 'الأصناف' : 'Products', value: products.length, icon: <Package size={18} />, iconCls: 'bg-emerald-50 text-emerald-600' },
+                  { visible: hasPermission('customers'), label: lang === 'ar' ? 'العملاء' : 'Customers', value: customers.length, icon: <UsersIcon size={18} />, iconCls: 'bg-sky-50 text-sky-600' },
+                  { visible: hasPermission('pos') || hasPermission('sales'), label: lang === 'ar' ? 'الحجوزات' : 'Held', value: heldSalesCount, icon: <Clock size={18} />, iconCls: 'bg-amber-50 text-amber-600' },
+                ].filter(k => k.visible);
+                if (mobileKpis.length === 0) return null;
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 xl:hidden gap-3 mb-6">
+                    {mobileKpis.map((kpi) => (
+                      <div key={kpi.label} className="bg-white rounded-2xl border border-teal-100/80 p-3.5 shadow-sm flex items-center gap-3 min-w-0">
+                        <div className={`w-10 h-10 rounded-xl ${kpi.iconCls} flex items-center justify-center shrink-0`}>
+                          {kpi.icon}
                         </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-slate-500 truncate">{kpi.label}</p>
+                          <p className="text-lg font-black font-mono tabular-nums text-slate-900 leading-tight">{kpi.value.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              {(() => {
+                const canSeeInvoices = hasPermission('pos') || hasPermission('sales') || hasPermission('reports');
+                const canEditSales = hasPermission('pos') || hasPermission('sales');
+                const canUseFinder = hasPermission('inventory') || hasPermission('customers') || hasPermission('suppliers') || canEditSales;
+                const homeShortcuts = [
+                  { visible: canEditSales, icon: <PlusCircle />, label: t.sales, view: 'sales', iconBg: 'bg-emerald-600', cardCls: 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 text-emerald-950' },
+                  { visible: hasPermission('purchases'), icon: <ShoppingCart />, label: lang === 'ar' ? 'إدارة المشتريات' : 'Purchases', view: 'purchases', iconBg: 'bg-amber-600', cardCls: 'bg-amber-50 border-amber-200 hover:bg-amber-100 text-amber-950' },
+                  { visible: hasPermission('customers'), icon: <UsersIcon />, label: lang === 'ar' ? 'قسم العملاء' : 'Customers', view: 'customers', iconBg: 'bg-sky-600', cardCls: 'bg-sky-50 border-sky-200 hover:bg-sky-100 text-sky-950' },
+                  { visible: hasPermission('suppliers'), icon: <Building2 />, label: lang === 'ar' ? 'قسم الموردين' : 'Suppliers', view: 'suppliers', iconBg: 'bg-orange-600', cardCls: 'bg-orange-50 border-orange-200 hover:bg-orange-100 text-orange-950' },
+                  { visible: canEditSales, icon: <Clock />, label: `${lang === 'ar' ? 'حجوزات الفواتير' : 'Held Invoices'}${heldSalesCount > 0 ? ` (${heldSalesCount})` : ''}`, view: 'held_sales', iconBg: 'bg-yellow-500', cardCls: 'bg-yellow-50 border-yellow-200 hover:bg-yellow-100 text-yellow-950' },
+                  { visible: hasPermission('reports'), icon: <BarChart3 />, label: lang === 'ar' ? 'التقارير و PDF' : 'Reports & PDF', view: 'reports', iconBg: 'bg-indigo-600', cardCls: 'bg-indigo-50 border-indigo-200 hover:bg-indigo-100 text-indigo-950' },
+                  { visible: hasPermission('inventory'), icon: <Package />, label: t.inventory, view: 'inventory', iconBg: 'bg-teal-600', cardCls: 'bg-teal-50 border-teal-200 hover:bg-teal-100 text-teal-950' },
+                  { visible: hasPermission('categories'), icon: <Tag />, label: t.categories, view: 'categories', iconBg: 'bg-violet-600', cardCls: 'bg-violet-50 border-violet-200 hover:bg-violet-100 text-violet-950' },
+                  { visible: hasPermission('warehouses'), icon: <Warehouse />, label: t.warehouses, view: 'warehouses', iconBg: 'bg-cyan-600', cardCls: 'bg-cyan-50 border-cyan-200 hover:bg-cyan-100 text-cyan-950' },
+                  { visible: hasPermission('transfers'), icon: <ArrowLeftRight />, label: lang === 'ar' ? 'تحويلات المخزون' : 'Stock Transfers', view: 'transfers', iconBg: 'bg-blue-600', cardCls: 'bg-blue-50 border-blue-200 hover:bg-blue-100 text-blue-950' },
+                  { visible: hasPermission('accounts'), icon: <BookOpen />, label: lang === 'ar' ? 'الحسابات المالية' : 'Accounts', view: 'accounts', iconBg: 'bg-[#107c41]', cardCls: 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 text-emerald-950' },
+                  { visible: hasPermission('expenses'), icon: <Receipt />, label: lang === 'ar' ? 'المصروفات' : 'Expenses', view: 'expenses', iconBg: 'bg-rose-600', cardCls: 'bg-rose-50 border-rose-200 hover:bg-rose-100 text-rose-950' },
+                  { visible: hasPermission('safes'), icon: <Wallet />, label: t.safes, view: 'safes', iconBg: 'bg-pink-600', cardCls: 'bg-pink-50 border-pink-200 hover:bg-pink-100 text-pink-950' },
+                  { visible: hasPermission('users'), icon: <UsersIcon />, label: t.users, view: 'users', iconBg: 'bg-purple-600', cardCls: 'bg-purple-50 border-purple-200 hover:bg-purple-100 text-purple-950' },
+                  { visible: hasPermission('settings'), icon: <Settings />, label: t.settings, view: 'settings', iconBg: 'bg-slate-800', cardCls: 'bg-slate-100 border-slate-300 hover:bg-slate-200 text-slate-900' },
+                ].filter(item => item.visible);
+
+                return (
+                  <div className={`grid ${canSeeInvoices ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-8`}>
+                    {/* Recent Invoices Section */}
+                    {canSeeInvoices && (
+                      <div className="lg:col-span-2">
+                        <div className="flex items-center justify-between mb-6 px-2">
+                          <h2 className="text-2xl font-black text-teal-950 tracking-tight flex items-center gap-3">
+                             <div className="w-2 h-8 bg-gradient-to-b from-emerald-500 to-teal-700 rounded-full"></div>
+                             {t.invoices}
+                          </h2>
+                          {hasPermission('reports') && (
+                            <button 
+                              onClick={() => setView('reports')}
+                              className="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold transition-colors shadow-sm"
+                            >
+                              {lang === 'ar' ? 'عرض الكل' : 'View All'}
+                            </button>
+                          )}
+                        </div>
+                        
+                        <Card className="border-none shadow-[0_20px_50px_rgba(0,0,0,0.04)] rounded-3xl sm:rounded-[2.5rem] overflow-hidden">
+                          <div className="overflow-x-auto">
+                            <table className="w-full">
+                              <thead>
+                                <tr className="bg-slate-50/50">
+                                  <th className="px-3 sm:px-6 py-4 sm:py-5 text-start text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none whitespace-nowrap">{t.invoiceTable[0]}</th>
+                                  <th className="px-3 sm:px-6 py-4 sm:py-5 text-start text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none whitespace-nowrap">{t.invoiceTable[3]}</th>
+                                  <th className="px-3 sm:px-6 py-4 sm:py-5 text-start text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none whitespace-nowrap">{t.invoiceTable[4]}</th>
+                                  <th className="px-3 sm:px-6 py-4 sm:py-5 text-center text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none whitespace-nowrap">{t.actions}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-50/50">
+                                {summary?.recentInvoices?.map((inv: any) => (
+                                  <tr key={inv.id} className="hover:bg-slate-50/30 transition-colors group">
+                                    <td className="px-3 sm:px-6 py-3.5 sm:py-5 whitespace-nowrap">
+                                      <div className="flex flex-col">
+                                        <span className="font-mono font-black text-emerald-600">#{inv.invoiceNo}</span>
+                                        <span className="text-[10px] text-slate-400 font-bold">{inv.createdAt?.seconds ? new Date(inv.createdAt.seconds * 1000).toLocaleDateString() : ''}</span>
+                                      </div>
+                                    </td>
+                                    <td className="px-3 sm:px-6 py-3.5 sm:py-5 whitespace-nowrap">
+                                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${inv.status === 'returned' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                                        <div className={`w-1 h-1 rounded-full ${inv.status === 'returned' ? 'bg-rose-500' : 'bg-emerald-500'}`}></div>
+                                        {inv.status === 'returned' ? (lang === 'ar' ? 'مرتجع' : 'Returned') : (lang === 'ar' ? 'مكتمل' : 'Paid')}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 sm:px-6 py-3.5 sm:py-5 whitespace-nowrap">
+                                      <div className="text-start">
+                                        <span className={`text-base sm:text-lg font-black font-mono tabular-nums tracking-tight ${inv.status === 'returned' ? 'text-slate-300 line-through' : 'text-slate-900'}`}>
+                                          {(inv.amount || inv.total || 0).toLocaleString()}
+                                        </span>
+                                        <span className="text-[10px] text-slate-400 mx-1 font-bold">{summary?.currency}</span>
+                                      </div>
+                                    </td>
+                                    <td className="px-3 sm:px-6 py-3.5 sm:py-5">
+                                      <div className="flex justify-center items-center gap-1">
+                                        {canEditSales && inv.status !== 'returned' && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setSaleToEditFromOverview(inv);
+                                              setView('sales');
+                                            }}
+                                            title={lang === 'ar' ? 'تعديل الفاتورة' : 'Edit Invoice'}
+                                            className="min-w-[36px] min-h-[36px] p-2 text-blue-600 bg-blue-50/70 hover:bg-blue-100 rounded-lg transition-all flex items-center justify-center"
+                                          >
+                                            <Edit2 size={15}/>
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOverviewPreviewInvoice(buildPreviewInvoiceFromSale(inv, customers, lang));
+                                            setOverviewPreviewFormat("80mm");
+                                            setOverviewPreviewShowSend(false);
+                                          }}
+                                          title={lang === 'ar' ? 'معاينة وطباعة 80 مم' : 'Preview 80mm'}
+                                          className="min-w-[36px] min-h-[36px] p-2 text-emerald-600 bg-emerald-50/70 hover:bg-emerald-100 rounded-lg transition-all flex items-center justify-center"
+                                        >
+                                          <Receipt size={15}/>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOverviewPreviewInvoice(buildPreviewInvoiceFromSale(inv, customers, lang));
+                                            setOverviewPreviewFormat("a4");
+                                            setOverviewPreviewShowSend(false);
+                                          }}
+                                          title={lang === 'ar' ? 'معاينة A4 وتحميل PDF' : 'Preview A4 & PDF'}
+                                          className="min-w-[36px] min-h-[36px] p-2 text-indigo-600 bg-indigo-50/70 hover:bg-indigo-100 rounded-lg transition-all flex items-center justify-center"
+                                        >
+                                          <FileText size={15}/>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOverviewPreviewInvoice(buildPreviewInvoiceFromSale(inv, customers, lang));
+                                            setOverviewPreviewFormat("a4");
+                                            setOverviewPreviewShowSend(true);
+                                          }}
+                                          title={lang === 'ar' ? 'إرسال للعميل' : 'Send to Customer'}
+                                          className="min-w-[36px] min-h-[36px] p-2 text-sky-600 bg-sky-50/70 hover:bg-sky-100 rounded-lg transition-all flex items-center justify-center"
+                                        >
+                                          <Send size={15}/>
+                                        </button>
+                                        {canEditSales && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setOverviewSaleToDelete(inv)}
+                                            title={lang === 'ar' ? 'مسح الفاتورة واسترجاع الأصناف للمخزون' : 'Delete & Restore Stock'}
+                                            className="min-w-[36px] min-h-[36px] p-2 text-rose-500 bg-rose-50/70 hover:bg-rose-100 rounded-lg transition-all flex items-center justify-center"
+                                          >
+                                            <Trash2 size={15}/>
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </Card>
+                      </div>
+                    )}
+
+                    {/* Search & Shortcuts Section */}
+                    <div className="space-y-6">
+                      {canUseFinder && (
+                        <>
+                          <h2 className="text-2xl font-black text-teal-950 tracking-tight px-2 flex items-center gap-3">
+                            <Search size={24} className="text-teal-600" />
+                            {lang === 'ar' ? 'البحث الذكي' : 'Smart Finder'}
+                          </h2>
+                          <Card className="border border-teal-100 shadow-[0_20px_50px_rgba(15,118,110,0.06)] rounded-[2.5rem] p-6 relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/60 rounded-full blur-3xl -translate-y-16 translate-x-16"></div>
+                            <div className="relative group">
+                              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-teal-500 transition-colors group-focus-within:text-emerald-600" size={18}/>
+                              <input 
+                                 className="w-full pl-11 pr-4 py-4 rounded-2xl text-sm bg-teal-50/40 border border-teal-100 text-teal-950 placeholder:text-teal-600/60 focus:ring-2 focus:ring-teal-200 outline-none transition-all font-bold"
+                                 placeholder={lang === 'ar' ? 'ابحث عن أي شيء...' : 'Search for anything...'}
+                                 value={searchQuery}
+                                 onChange={(e) => setSearchQuery(e.target.value)}
+                              />
+                              {filteredResults.length > 0 && (
+                                <div className="absolute top-full mt-2 left-0 w-full bg-white border border-teal-100 rounded-2xl shadow-2xl z-50 p-2 max-h-80 overflow-y-auto animate-in fade-in slide-in-from-top-2">
+                                   {filteredResults.map((res: any) => (
+                                      <div key={res.id} onClick={() => { setView(res.view as any); setSearchQuery(""); }} className="p-3 hover:bg-emerald-50 cursor-pointer text-sm rounded-xl flex justify-between items-center group transition-colors">
+                                         <div className="flex items-center gap-3">
+                                           <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><Box size={14}/></div>
+                                           <span className="font-bold text-slate-800 group-hover:text-emerald-700">{res.name}</span>
+                                         </div>
+                                         <span className="text-[10px] font-extrabold text-teal-700">{res.type}</span>
+                                      </div>
+                                   ))}
+                                </div>
+                              )}
+                            </div>
+                          </Card>
+                        </>
+                      )}
+
+                      {homeShortcuts.length > 0 ? (
+                        <div className={`grid ${canSeeInvoices ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'} gap-3.5`}>
+                          {homeShortcuts.map((item) => (
+                            <button 
+                              key={item.view}
+                              type="button"
+                              onClick={() => setView(item.view as any)}
+                              className={`flex flex-col items-center justify-center gap-2.5 p-5 rounded-[1.75rem] border transition-all group shadow-sm active:scale-[0.98] ${item.cardCls}`}
+                            >
+                              <div className={`p-3 rounded-2xl ${item.iconBg} text-white shadow-md transition-transform group-hover:scale-110`}>{item.icon}</div>
+                              <span className="text-xs font-extrabold tracking-tight text-center">{item.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <Card className="p-8 rounded-3xl border border-amber-200 bg-amber-50/70 text-center space-y-2">
+                          <Lock size={28} className="mx-auto text-amber-600" />
+                          <h3 className="text-base font-black text-amber-950">
+                            {lang === 'ar' ? 'لا توجد قوائم متاحة لحسابك حالياً' : 'No menus are assigned to your account'}
+                          </h3>
+                          <p className="text-xs font-bold text-amber-800">
+                            {lang === 'ar'
+                              ? 'برجاء التواصل مع المدير لتحديد الصلاحيات المطلوبة لحسابك.'
+                              : 'Please contact the administrator to assign permissions to your account.'}
+                          </p>
+                        </Card>
                       )}
                     </div>
-                  </Card>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-4">
-                     {[
-                       { icon: <PlusCircle />, label: t.sales, view: 'sales', color: 'bg-emerald-600' },
-                       { icon: <Package />, label: t.inventory, view: 'inventory', color: 'bg-emerald-600' },
-                       { icon: <Tag />, label: t.categories, view: 'categories', color: 'bg-amber-500' },
-                       { icon: <Warehouse />, label: t.warehouses, view: 'warehouses', color: 'bg-indigo-500' },
-                       { icon: <Wallet />, label: t.safes, view: 'safes', color: 'bg-rose-500' },
-                       { icon: <Repeat />, label: lang === 'ar' ? 'تحويلات مخزنية' : 'Transfers', view: 'transfers', color: 'bg-emerald-500' },
-                       { icon: <Settings2 />, label: lang === 'ar' ? 'تسويات' : 'Adjustments', view: 'adjustments', color: 'bg-sky-500' },
-                       { icon: <Settings />, label: t.settings, view: 'settings', color: 'bg-slate-900' }
-                     ].map((item, id) => (
-                       <button 
-                        key={id}
-                        onClick={() => setView(item.view as any)}
-                        className="flex flex-col items-center justify-center gap-3 p-6 bg-white rounded-[2rem] border border-slate-100 hover:border-emerald-100 hover:bg-emerald-50/30 transition-all group shadow-sm"
-                       >
-                         <div className={`p-3 rounded-2xl ${item.color} text-white shadow-lg transition-transform group-hover:scale-110`}>{item.icon}</div>
-                         <span className="text-xs font-black text-slate-600 group-hover:text-emerald-900 tracking-tight">{item.label}</span>
-                       </button>
-                     ))}
                   </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
+          ) : view === 'my_settings' ? (
+            <UserSettingsPanel
+              lang={lang}
+              currentUser={systemUser}
+              allowUserSwitching={systemUser?.role === 'admin'}
+              onSettingsSaved={(saved) => {
+                onUserSettingsSaved(saved);
+                if (saved.userId === systemUser?.id) {
+                  setLang(saved.language);
+                  setAccentColor(saved.accentColor);
+                }
+              }}
+              onError={(err, op, path) =>
+                handleFirestoreError(err, op === "write" ? OperationType.WRITE : OperationType.GET, path)
+              }
+            />
+          ) : !canAccessView(view) ? (
+            <Card className="p-10 rounded-3xl border border-amber-200 bg-amber-50/70 text-center space-y-4 max-w-lg mx-auto my-8">
+              <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+                <Lock size={28} />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-black text-amber-950">
+                  {lang === 'ar' ? 'ليس لديك صلاحية للوصول إلى هذا القسم' : 'Access Restricted'}
+                </h3>
+                <p className="text-xs font-bold text-amber-800 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'هذا القسم غير متاح لحسابك حالياً. تواصل مع المدير العام لمنحك الصلاحية المطلوبة.'
+                    : 'This section is not enabled for your account. Contact the administrator for access.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setView('overview')}
+                className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black transition-all shadow-sm"
+              >
+                {lang === 'ar' ? 'العودة للرئيسية' : 'Back to Home'}
+              </button>
+            </Card>
           ) : view === 'users' ? (
             <UserManagement lang={lang} currentUser={systemUser} />
           ) : view === 'sales' ? (
@@ -8451,23 +11631,39 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
               lang={lang} 
               currency={summary?.currency} 
               initialHeldSale={heldSaleToResume} 
-              onClearResume={() => setHeldSaleToResume(null)} 
+              onClearResume={() => setHeldSaleToResume(null)}
+              initialEditSale={saleToEditFromOverview}
+              onClearEdit={() => setSaleToEditFromOverview(null)}
+              onOpenHeldSales={() => setView('held_sales')}
               logo={logo}
               logoTimestamp={logoTimestamp}
               companyName={companyName}
               systemUser={systemUser}
+              userSettings={userSettings}
             />
           ) : view === 'held_sales' ? (
-            <HeldSalesView 
-              lang={lang} 
-              currency={summary?.currency} 
+            <HeldInvoicesSection
+              lang={lang}
+              currency={summary?.currency}
+              logo={logo}
+              logoTimestamp={logoTimestamp}
+              companyName={companyName}
               onResume={(sale) => {
                 setHeldSaleToResume(sale);
                 setView('sales');
-              }} 
+              }}
+              onNewSale={() => setView('sales')}
+              onError={(err, path) => handleFirestoreError(err, OperationType.WRITE, path)}
             />
           ) : view === 'reports' ? (
-            <ReportsView lang={lang} currency={summary?.currency} />
+            <ReportsCenter
+              lang={lang}
+              currency={summary?.currency}
+              logo={logo}
+              logoTimestamp={logoTimestamp}
+              companyName={companyName}
+              defaultPeriod={userSettings?.defaultReportPeriod}
+            />
           ) : view === 'purchases' ? (
             <PurchasesView lang={lang} currency={summary?.currency} />
           ) : view === 'suppliers' ? (
@@ -8479,7 +11675,7 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
           ) : view === 'expenses' ? (
             <ExpensesView lang={lang} currency={summary?.currency} />
           ) : view === 'accounts' ? (
-            <AccountsView lang={lang} currency={summary?.currency} />
+            <AccountsView lang={lang} currency={summary?.currency} companyName={companyName} />
           ) : view === 'safes' ? (
             <SafesManager lang={lang} />
           ) : view === 'categories' ? (
@@ -8490,149 +11686,399 @@ function Dashboard({ lang, onLogout, logo, onLogoUpdate, user, systemUser, compa
             <StockTransferManager lang={lang} />
           ) : view === 'adjustments' ? (
             <StockAdjustmentManager lang={lang} />
+          ) : view === 'hybrid_desktop' ? (
+            <HybridDesktopView
+              lang={lang}
+              companyName={companyName}
+              prefs={hybridPrefs}
+              onUpdatePrefs={(next) => setHybridPrefs(next)}
+              onNavigate={(v) => setView(v as DashboardView)}
+              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+              recordCounts={{
+                products: products.length,
+                customers: customers.length,
+                suppliers: suppliers.length,
+                heldSales: heldSalesCount,
+              }}
+            />
           ) : (
-            <SettingsView lang={lang} onLogoUpdate={onLogoUpdate} currentLogo={logo} onSettingsUpdate={onSettingsUpdate} systemUser={systemUser} accentColor={accentColor} setAccentColor={setAccentColor} />
+            <SettingsView
+              lang={lang}
+              onLogoUpdate={onLogoUpdate}
+              currentLogo={logo}
+              onSettingsUpdate={onSettingsUpdate}
+              systemUser={systemUser}
+              accentColor={accentColor}
+              setAccentColor={setAccentColor}
+              onUserSettingsSaved={(saved) => {
+                onUserSettingsSaved(saved);
+                if (saved.userId === systemUser?.id) {
+                  setLang(saved.language);
+                  setAccentColor(saved.accentColor);
+                }
+              }}
+            />
           )}
         </main>
 
         {view === 'overview' && (
-          <aside className="w-full lg:w-80 space-y-8 lg:sticky lg:top-24 hidden lg:block">
-            {/* Quick Mode Stats */}
-            <div className="space-y-4">
-              <div className="px-2 flex items-center justify-between">
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الوضع السريع' : 'Quick Mode'}</div>
-                <div className="h-[1px] flex-1 bg-slate-100 ml-4"></div>
-              </div>
-              <div className="grid grid-cols-1 gap-4">
-                {[
-                  { title: t.stats[3].title, value: summary.recentInvoices?.length || 0, icon: <FileText size={20}/>, color: 'text-violet-600', bg: 'bg-violet-50', border: 'border-violet-100' },
-                  { title: lang === 'ar' ? 'المنتجات' : 'Products', value: products.length, icon: <Package size={20}/>, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' }
-                ].map((stat, idx) => (
-                  <Card key={idx} className={`border border-slate-100 shadow-[0_4px_20px_rgb(0,0,0,0.02)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all rounded-[2rem] overflow-hidden group bg-white flex items-center gap-4 p-5`}>
-                     <div className={`p-4 rounded-2xl ${stat.bg} ${stat.color} transition-transform group-hover:scale-110 shadow-sm`}>{stat.icon}</div>
-                     <div>
-                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">{stat.title}</p>
-                       <h3 className="text-2xl font-black text-slate-900 tracking-tight">
-                         {stat.value.toLocaleString()}
-                       </h3>
-                     </div>
-                  </Card>
-                ))}
-              </div>
-            </div>
+          <aside className="w-full xl:w-80 space-y-8 xl:sticky xl:top-24 hidden xl:block">
+            {/* Quick Mode Stats (permission-filtered) */}
+            {(() => {
+              const asideStats = [
+                { visible: hasPermission('pos') || hasPermission('sales') || hasPermission('reports'), title: t.stats[3].title, value: summary.recentInvoices?.length || 0, icon: <FileText size={20}/>, color: 'text-violet-600', bg: 'bg-violet-50', border: 'border-violet-100' },
+                { visible: hasPermission('inventory'), title: lang === 'ar' ? 'المنتجات' : 'Products', value: products.length, icon: <Package size={20}/>, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+              ].filter(s => s.visible);
+              if (asideStats.length === 0) return null;
+              return (
+                <div className="space-y-4">
+                  <div className="px-2 flex items-center justify-between">
+                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الوضع السريع' : 'Quick Mode'}</div>
+                    <div className="h-[1px] flex-1 bg-slate-100 ml-4"></div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4">
+                    {asideStats.map((stat, idx) => (
+                      <Card key={idx} className={`border border-slate-100 shadow-[0_4px_20px_rgb(0,0,0,0.02)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all rounded-[2rem] overflow-hidden group bg-white flex items-center gap-4 p-5`}>
+                         <div className={`p-4 rounded-2xl ${stat.bg} ${stat.color} transition-transform group-hover:scale-110 shadow-sm`}>{stat.icon}</div>
+                         <div>
+                           <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">{stat.title}</p>
+                           <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+                             {stat.value.toLocaleString()}
+                           </h3>
+                         </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Quick Access Navigation */}
             <div className="space-y-4">
               <div className="px-2 flex items-center justify-between">
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{lang === 'ar' ? 'الوصول السريع' : 'Quick Access'}</div>
-                <div className="h-[1px] flex-1 bg-slate-100 ml-4"></div>
+                <div className="text-xs font-extrabold text-teal-800">{lang === 'ar' ? 'الوصول السريع' : 'Quick Access'}</div>
+                <div className="h-[1px] flex-1 bg-teal-200/70 ml-4"></div>
               </div>
               <div className="grid grid-cols-1 gap-3">
+                {(hasPermission('pos') || hasPermission('sales')) && (
+                  <button 
+                    onClick={() => setView('held_sales')}
+                    className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-4 hover:bg-amber-100 transition-all cursor-pointer group shadow-sm text-right w-full"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><Clock size={20}/></div>
+                    <span className="font-extrabold text-amber-950 flex-1">{lang === 'ar' ? 'حجوزات الفواتير' : 'Held Invoices'}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-black font-mono">{heldSalesCount}</span>
+                  </button>
+                )}
+                {hasPermission('purchases') && (
+                  <button 
+                    onClick={() => setView('purchases')}
+                    className="p-4 rounded-2xl bg-orange-50 border border-orange-200 flex items-center gap-4 hover:bg-orange-100 transition-all cursor-pointer group shadow-sm text-right w-full"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><ShoppingCart size={20}/></div>
+                    <span className="font-extrabold text-orange-950 flex-1">{lang === 'ar' ? 'إدارة المشتريات' : 'Purchases Management'}</span>
+                    <ArrowLeft size={14} className="text-orange-500 group-hover:translate-x-[-2px] transition-transform" />
+                  </button>
+                )}
+                {hasPermission('customers') && (
+                  <button 
+                    onClick={() => setView('customers')}
+                    className="p-4 rounded-2xl bg-sky-50 border border-sky-200 flex items-center gap-4 hover:bg-sky-100 transition-all cursor-pointer group shadow-sm text-right w-full"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><UsersIcon size={20}/></div>
+                    <span className="font-extrabold text-sky-950 flex-1">{lang === 'ar' ? 'قسم العملاء' : 'Customers'}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black font-mono">{customers.length}</span>
+                  </button>
+                )}
+                {hasPermission('suppliers') && (
+                  <button 
+                    onClick={() => setView('suppliers')}
+                    className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-4 hover:bg-amber-100 transition-all cursor-pointer group shadow-sm text-right w-full"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-amber-700 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><Building2 size={20}/></div>
+                    <span className="font-extrabold text-amber-950 flex-1">{lang === 'ar' ? 'قسم الموردين' : 'Suppliers'}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-700 text-white text-[10px] font-black font-mono">{suppliers.length}</span>
+                  </button>
+                )}
                 {hasPermission('inventory') && (
                   <button 
                     onClick={() => setView('inventory')}
-                    className="p-4 rounded-2xl bg-white border border-slate-100 flex items-center gap-4 hover:bg-emerald-50 hover:border-emerald-200 transition-all cursor-pointer group shadow-sm text-right w-full"
+                    className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-4 hover:bg-emerald-100 transition-all cursor-pointer group shadow-sm text-right w-full"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner"><Package size={20}/></div>
-                    <span className="font-bold text-slate-700 group-hover:text-emerald-800 flex-1">{lang === 'ar' ? 'المخزن والأصناف' : 'Inventory & Items'}</span>
-                    <ArrowLeft size={14} className="text-slate-300 group-hover:text-emerald-500" />
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><Package size={20}/></div>
+                    <span className="font-extrabold text-emerald-950 flex-1">{lang === 'ar' ? 'المخزن والأصناف' : 'Inventory & Items'}</span>
+                    <ArrowLeft size={14} className="text-emerald-600 group-hover:translate-x-[-2px] transition-transform" />
                   </button>
                 )}
                 {hasPermission('categories') && (
                   <button 
                     onClick={() => setView('categories')}
-                    className="p-4 rounded-2xl bg-white border border-slate-100 flex items-center gap-4 hover:bg-violet-50 hover:border-violet-200 transition-all cursor-pointer group shadow-sm text-right w-full"
+                    className="p-4 rounded-2xl bg-violet-50 border border-violet-200 flex items-center gap-4 hover:bg-violet-100 transition-all cursor-pointer group shadow-sm text-right w-full"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner"><Tag size={20}/></div>
-                    <span className="font-bold text-slate-700 group-hover:text-violet-800 flex-1">{lang === 'ar' ? 'الأقسام' : 'Categories'}</span>
-                    <ArrowLeft size={14} className="text-slate-300 group-hover:text-violet-500" />
+                    <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><Tag size={20}/></div>
+                    <span className="font-extrabold text-violet-950 flex-1">{lang === 'ar' ? 'الأقسام' : 'Categories'}</span>
+                    <ArrowLeft size={14} className="text-violet-600 group-hover:translate-x-[-2px] transition-transform" />
                   </button>
                 )}
                 {hasPermission('warehouses') && (
                   <button 
                     onClick={() => setView('warehouses')}
-                    className="p-4 rounded-2xl bg-white border border-slate-100 flex items-center gap-4 hover:bg-amber-50 hover:border-amber-200 transition-all cursor-pointer group shadow-sm text-right w-full"
+                    className="p-4 rounded-2xl bg-cyan-50 border border-cyan-200 flex items-center gap-4 hover:bg-cyan-100 transition-all cursor-pointer group shadow-sm text-right w-full"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner"><Warehouse size={20}/></div>
-                    <span className="font-bold text-slate-700 group-hover:text-amber-800 flex-1">{lang === 'ar' ? 'المخازن' : 'Warehouses'}</span>
-                    <ArrowLeft size={14} className="text-slate-300 group-hover:text-amber-500" />
+                    <div className="w-10 h-10 rounded-xl bg-cyan-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><Warehouse size={20}/></div>
+                    <span className="font-extrabold text-cyan-950 flex-1">{lang === 'ar' ? 'المخازن' : 'Warehouses'}</span>
+                    <ArrowLeft size={14} className="text-cyan-600 group-hover:translate-x-[-2px] transition-transform" />
                   </button>
                 )}
                 {hasPermission('users') && (
                   <button 
                     onClick={() => setView('users')}
-                    className="p-4 rounded-2xl bg-white border border-slate-100 flex items-center gap-4 hover:bg-slate-50 hover:border-slate-200 transition-all cursor-pointer group shadow-sm text-right w-full"
+                    className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center gap-4 hover:bg-indigo-100 transition-all cursor-pointer group shadow-sm text-right w-full"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner"><UsersIcon size={20}/></div>
-                    <span className="font-bold text-slate-700 group-hover:text-slate-800 flex-1">{t.users}</span>
-                    <ArrowLeft size={14} className="text-slate-300 group-hover:text-slate-500" />
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm"><UsersIcon size={20}/></div>
+                    <span className="font-extrabold text-indigo-950 flex-1">{t.users}</span>
+                    <ArrowLeft size={14} className="text-indigo-600 group-hover:translate-x-[-2px] transition-transform" />
+                  </button>
+                )}
+                {hasPermission('settings') && (
+                  <button 
+                    onClick={() => setView('hybrid_desktop')}
+                    className="p-4 rounded-2xl bg-teal-600 border border-teal-700 flex items-center gap-4 hover:bg-teal-700 transition-all cursor-pointer group shadow-md text-right w-full"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center group-hover:scale-110 transition-transform"><Laptop size={20}/></div>
+                    <span className="font-extrabold text-white flex-1">{lang === 'ar' ? 'النظام الهجين (سطح المكتب)' : 'Hybrid Desktop System'}</span>
+                    <ArrowLeft size={14} className="text-white/80 group-hover:translate-x-[-2px] transition-transform" />
                   </button>
                 )}
                 <button 
-                  onClick={onLogout}
-                  className="p-4 rounded-2xl bg-red-50/50 border border-red-100 flex items-center gap-4 hover:bg-red-50 hover:border-red-200 transition-all cursor-pointer group shadow-sm text-right w-full mt-4"
+                  onClick={() => setView('my_settings')}
+                  className="p-4 rounded-2xl bg-indigo-600 border border-indigo-700 flex items-center gap-4 hover:bg-indigo-700 transition-all cursor-pointer group shadow-md text-right w-full"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner"><LogOut size={20}/></div>
-                  <span className="font-bold text-red-700 flex-1">{t.logout}</span>
+                  <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center group-hover:scale-110 transition-transform"><Settings2 size={20}/></div>
+                  <span className="font-extrabold text-white flex-1">{lang === 'ar' ? 'إعداداتي الخاصة' : 'My Settings'}</span>
+                  <ArrowLeft size={14} className="text-white/80 group-hover:translate-x-[-2px] transition-transform" />
+                </button>
+                <button 
+                  onClick={onLogout}
+                  className="p-4 rounded-2xl bg-rose-600 border border-rose-700 flex items-center gap-4 hover:bg-rose-700 transition-all cursor-pointer group shadow-md text-right w-full mt-1"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center group-hover:scale-110 transition-transform"><LogOut size={20}/></div>
+                  <span className="font-extrabold text-white flex-1">{t.logout}</span>
                 </button>
               </div>
             </div>
           </aside>
         )}
+        </div>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-slate-100 flex items-center justify-around px-2 z-50 shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.1)]">
+      {/* Mobile & Tablet Bottom Navigation */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-around gap-1 px-1.5 pt-1.5 pb-safe z-50 shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.1)]">
         <button 
+          type="button"
           onClick={() => setView('overview')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'overview' ? 'text-indigo-600 scale-110' : 'text-slate-400'}`}
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl transition-all ${view === 'overview' ? 'text-indigo-600 bg-indigo-50/70' : 'text-slate-400'}`}
         >
-          <LayoutDashboard size={20}/>
-          <span className="text-[10px] font-bold">{lang === 'ar' ? 'الرئيسية' : 'Dash'}</span>
+          <LayoutDashboard size={18}/>
+          <span className="text-[11px] font-black truncate max-w-full px-1">{lang === 'ar' ? 'الرئيسية' : 'Home'}</span>
         </button>
+        {(hasPermission('pos') || hasPermission('sales')) && (
+          <>
+            <button 
+              type="button"
+              onClick={() => setView('sales')}
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl transition-all ${view === 'sales' ? 'text-emerald-600 bg-emerald-50/70' : 'text-slate-400'}`}
+            >
+              <DollarSign size={18}/>
+              <span className="text-[11px] font-black truncate max-w-full px-1">{lang === 'ar' ? 'المبيعات' : 'Sales'}</span>
+            </button>
+            <button 
+              type="button"
+              onClick={() => setView('held_sales')}
+              className={`flex-1 min-w-0 relative flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl transition-all ${view === 'held_sales' ? 'text-amber-600 bg-amber-50/70' : 'text-slate-400'}`}
+            >
+              <Clock size={18}/>
+              {heldSalesCount > 0 && (
+                <span className="absolute top-1 end-2 px-1 min-w-[16px] h-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center">
+                  {heldSalesCount}
+                </span>
+              )}
+              <span className="text-[11px] font-black truncate max-w-full px-1">{lang === 'ar' ? 'الحجوزات' : 'Held'}</span>
+            </button>
+          </>
+        )}
+        {hasPermission('accounts') && (
+          <button 
+            type="button"
+            onClick={() => setView('accounts')}
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl transition-all ${view === 'accounts' ? 'text-[#107c41] bg-emerald-50/70' : 'text-slate-400'}`}
+          >
+            <BookOpen size={18}/>
+            <span className="text-[11px] font-black truncate max-w-full px-1">{lang === 'ar' ? 'الحسابات' : 'Finance'}</span>
+          </button>
+        )}
         <button 
-          onClick={() => setView('sales')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'sales' ? 'text-green-600 scale-110' : 'text-slate-400'}`}
+          type="button"
+          onClick={() => setMobileDrawerOpen(true)}
+          className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl text-slate-600 hover:bg-slate-100 transition-all"
         >
-          <DollarSign size={20}/>
-          <span className="text-[10px] font-bold">{lang === 'ar' ? 'المبيعات' : 'Sales'}</span>
-        </button>
-        <button 
-          onClick={() => setView('inventory')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'inventory' ? 'text-indigo-600 scale-110' : 'text-slate-400'}`}
-        >
-          <Package size={20}/>
-          <span className="text-[10px] font-bold">{lang === 'ar' ? 'المخزن' : 'Stock'}</span>
-        </button>
-        <button 
-          onClick={() => setView('customers')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'customers' ? 'text-indigo-600 scale-110' : 'text-slate-400'}`}
-        >
-          <UsersIcon size={20}/>
-          <span className="text-[10px] font-bold">{t.nav[3]}</span>
-        </button>
-        <button 
-          onClick={() => setView('accounts')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'accounts' ? 'text-indigo-600 scale-110' : 'text-slate-400'}`}
-        >
-          <Wallet size={20}/>
-          <span className="text-[10px] font-bold">{lang === 'ar' ? 'الحسابات' : 'Accs'}</span>
-        </button>
-        <button 
-          onClick={() => setView('reports')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'reports' ? 'text-indigo-600 scale-110' : 'text-slate-400'}`}
-        >
-          <FileText size={20}/>
-          <span className="text-[10px] font-bold">{lang === 'ar' ? 'تقارير' : 'Reports'}</span>
-        </button>
-        <button 
-          onClick={() => setView('settings')}
-          className={`flex flex-col items-center gap-1 transition-all ${view === 'settings' ? 'text-indigo-600 scale-110' : 'text-slate-400'}`}
-        >
-          <Settings size={20}/>
-          <span className="text-[10px] font-bold">{lang === 'ar' ? 'إعدادات' : 'Settings'}</span>
+          <Menu size={18}/>
+          <span className="text-[11px] font-black truncate max-w-full px-1">{lang === 'ar' ? 'القائمة' : 'Menu'}</span>
         </button>
       </div>
+
+      {/* Mobile & Tablet Full Navigation Drawer */}
+      <MobileNavDrawer
+        isOpen={mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        lang={lang}
+        currentView={view}
+        onNavigate={(v) => setView(v)}
+        hasPermission={hasPermission}
+        companyName={companyName}
+        userName={systemUser?.fullName || systemUser?.username || (lang === 'ar' ? 'مستخدم' : 'User')}
+        roleLabel={getRoleLabel(systemUser?.role, lang)}
+        roleBadgeClass={currentRoleDef.badgeClass}
+        heldSalesCount={heldSalesCount}
+        customersCount={customers.length}
+        suppliersCount={suppliers.length}
+        productsCount={products.length}
+        onLogout={onLogout}
+      />
+
+      <DesktopCommandPalette
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        lang={lang}
+        items={commandPaletteItems}
+      />
+
+      <OfflineIndicator
+        lang={lang}
+        hybridMode={hybridPrefs.mode}
+        pendingWritesCount={localSyncStatus.pendingWritesCount}
+        hidden={view === 'sales'}
+        onReconnect={async () => {
+          try {
+            const ts = await forceCloudSyncNow();
+            const next: HybridPreferences = { ...hybridPrefs, mode: 'hybrid-auto', lastSyncAt: ts };
+            saveHybridPrefs(next);
+            setHybridPrefs(next);
+          } catch {
+            // Stay in local mode if network is still unavailable
+          }
+        }}
+      />
+
+      <CompanyLogoModal
+        isOpen={showLogoModal}
+        onClose={() => setShowLogoModal(false)}
+        lang={lang}
+        currentLogo={logo}
+        logoTimestamp={logoTimestamp}
+        companyName={companyName}
+        currentUser={systemUser ? { id: systemUser.id, username: systemUser.username, displayName: systemUser.fullName } : null}
+        onLogoSaved={(newPath) => {
+          setLogoError(false);
+          onLogoUpdate(newPath);
+        }}
+      />
+
+      <DocumentPreviewModal
+        isOpen={Boolean(overviewPreviewInvoice)}
+        onClose={() => setOverviewPreviewInvoice(null)}
+        lang={lang}
+        currency={summary?.currency || "EGP"}
+        company={{
+          name: companyName || summary?.settings?.companyName || "SAM ERP",
+          logo: logo || summary?.settings?.logoPath || "",
+          logoTimestamp,
+          phone: summary?.settings?.phone,
+          whatsapp: summary?.settings?.whatsapp,
+          address: summary?.settings?.address,
+          governorate: summary?.settings?.governorate,
+          slogan: summary?.settings?.slogan,
+        }}
+        mode="invoice"
+        invoice={overviewPreviewInvoice}
+        initialFormat={overviewPreviewFormat}
+        initialShowSend={overviewPreviewShowSend}
+      />
+
+      {overviewSaleToDelete && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          dir={lang === 'ar' ? 'rtl' : 'ltr'}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !overviewDeleting) setOverviewSaleToDelete(null);
+          }}
+        >
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-100">
+            <div className="p-5 bg-rose-600 text-white flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                <AlertTriangle size={22} />
+              </div>
+              <div>
+                <h4 className="font-black text-base">
+                  {lang === 'ar' ? 'مسح الفاتورة واسترجاع الأصناف للمخزون' : 'Delete Invoice & Restore Stock'}
+                </h4>
+                <p className="text-xs text-rose-100 font-semibold">
+                  {overviewSaleToDelete.invoiceNo || overviewSaleToDelete.id} — {overviewSaleToDelete.customerName}
+                </p>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-sm text-slate-700 font-bold leading-relaxed">
+                {lang === 'ar'
+                  ? 'سيتم مسح هذه الفاتورة نهائياً وإعادة كميات جميع الأصناف تلقائياً إلى المخزون.'
+                  : 'This invoice will be permanently deleted and all sold quantities will be restored to inventory.'}
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setOverviewSaleToDelete(null)}
+                  disabled={overviewDeleting}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black"
+                >
+                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={overviewDeleting}
+                  onClick={async () => {
+                    setOverviewDeleting(true);
+                    try {
+                      const res = await deleteSaleAndRestoreStock(overviewSaleToDelete, systemUser);
+                      setOverviewToast(
+                        lang === 'ar'
+                          ? `تم مسح الفاتورة واسترجاع ${res.restoredUnitsCount} وحدة إلى المخزون بنجاح`
+                          : `Invoice deleted & ${res.restoredUnitsCount} units restored to stock`
+                      );
+                      setOverviewSaleToDelete(null);
+                      setTimeout(() => setOverviewToast(null), 4000);
+                    } catch (err) {
+                      handleFirestoreError(err, OperationType.DELETE, "sales/" + overviewSaleToDelete.id);
+                    } finally {
+                      setOverviewDeleting(false);
+                    }
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-rose-200 disabled:opacity-50"
+                >
+                  <Trash2 size={15} />
+                  {lang === 'ar' ? 'تأكيد المسح واسترجاع المخزون' : 'Delete & Restore Stock'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {overviewToast && (
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[140] px-5 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-black shadow-2xl flex items-center gap-2">
+          <CheckCircle2 size={16} />
+          <span>{overviewToast}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -8652,6 +12098,32 @@ export default function App() {
   
   // Internal User State
   const [systemUser, setSystemUser] = useState<SystemUser | null>(null);
+  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
+
+  useEffect(() => {
+    if (!systemUser?.id) {
+      setUserSettings(null);
+      return;
+    }
+    const defaults = getDefaultUserSettings(systemUser);
+    const unsubUserSettings = onSnapshot(
+      doc(db, "user_settings", systemUser.id),
+      (snap) => {
+        if (snap.exists()) {
+          const loaded = sanitizeUserSettings(snap.data() as Partial<UserSettings>, defaults);
+          setUserSettings(loaded);
+          setLang(loaded.language);
+        } else {
+          setUserSettings(defaults);
+        }
+      },
+      (err) => {
+        console.warn("User settings fetch warning:", err.message);
+        setUserSettings(defaults);
+      }
+    );
+    return () => unsubUserSettings();
+  }, [systemUser?.id, systemUser?.role]);
 
   const hasPermission = useCallback((permission: string) => {
     if (!systemUser) return false;
@@ -8740,11 +12212,36 @@ export default function App() {
           localStorage.setItem("systemUser", JSON.stringify(u));
         }
       } else {
-        alert(lang === 'ar' ? "بيانات الدخول غير صحيحة" : "Invalid login credentials");
+        // If users collection has no users yet, seed the initial admin account
+        const allUsersSnap = await getDocs(query(collection(db, "users"), limit(1)));
+        if (allUsersSnap.empty && loginUsername.toLowerCase() === 'admin') {
+          const newAdminDoc = {
+            username: loginUsername,
+            password: loginPassword,
+            fullName: lang === 'ar' ? "مدير النظام" : "System Administrator",
+            role: 'admin',
+            permissions: ROLE_DEFINITIONS.admin.permissions,
+            createdAt: serverTimestamp()
+          };
+          const docRef = await addDoc(collection(db, "users"), newAdminDoc);
+          const u = { id: docRef.id, ...newAdminDoc } as SystemUser;
+          setSystemUser(u);
+          setIsInternalAuth(true);
+          if (rememberMe) {
+            localStorage.setItem("systemUser", JSON.stringify(u));
+          }
+          await addSystemLog("SYSTEM_INIT", "Initial admin account created", "users", u);
+        } else {
+          alert(lang === 'ar' ? "بيانات الدخول غير صحيحة" : "Invalid login credentials");
+        }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Internal Login Error:", err);
-      handleFirestoreError(err, OperationType.GET, "users");
+      if (err?.code === 'permission-denied' || err?.message?.includes('Missing or insufficient permissions')) {
+        handleFirestoreError(err, OperationType.GET, "users");
+      } else {
+        alert(lang === 'ar' ? "حدث خطأ أثناء تسجيل الدخول: " + (err.message || "") : "Login error: " + (err.message || ""));
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -8792,12 +12289,12 @@ export default function App() {
 
   if (!user && !systemUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-        <Card className="p-8 w-full max-w-md space-y-6 shadow-2xl border-t-4 border-indigo-600">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-slate-100 p-3 sm:p-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+        <Card className="p-5 sm:p-8 w-full max-w-md space-y-5 sm:space-y-6 shadow-2xl border-t-4 border-indigo-600">
           <div className="flex justify-center flex-col items-center gap-4">
             {logo && !logoError ? (
               <img 
-                src={`${logo}?t=${logoTimestamp}`} 
+                src={getLogoSrc(logo, logoTimestamp)} 
                 alt="Logo" 
                 className="h-20 w-auto object-contain drop-shadow-md" 
                 onError={() => setLogoError(true)}
@@ -8903,12 +12400,20 @@ export default function App() {
 
   return (
     <Dashboard 
-      lang={lang} 
+      lang={lang}
+      setLang={setLang}
       onLogout={handleLogout} 
       logo={logo} 
-      onLogoUpdate={(path) => { setLogo(path); setLogoTimestamp(Date.now()); }} 
+      onLogoUpdate={(path) => { setLogoError(false); setLogo(path); setLogoTimestamp(Date.now()); }} 
       user={user} 
       systemUser={systemUser}
+      userSettings={userSettings}
+      onUserSettingsSaved={(saved) => {
+        if (saved.userId === systemUser?.id) {
+          setUserSettings(saved);
+          setLang(saved.language);
+        }
+      }}
       companyName={companyName} 
       onSettingsUpdate={handleSettingsUpdate} 
       logoTimestamp={logoTimestamp}

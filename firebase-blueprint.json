@@ -16,8 +16,11 @@
       "description": "Product classification",
       "type": "object",
       "properties": {
-        "name": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "name": { "type": "string", "maxLength": 100 },
+        "imagePath": { "type": "string", "maxLength": 600000 },
+        "warehouseId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name"]
     },
@@ -165,9 +168,9 @@
       "description": "Application settings",
       "type": "object",
       "properties": {
-        "companyName": { "type": "string" },
-        "currency": { "type": "string" },
-        "logoPath": { "type": "string" },
+        "companyName": { "type": "string", "maxLength": 100 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "logoPath": { "type": "string", "maxLength": 600000 },
         "printers": {
           "type": "array",
           "items": {
@@ -224,13 +227,25 @@
     },
     "held_sale": {
       "title": "Held Sale",
-      "description": "Parked transaction to be resumed later",
+      "description": "Parked or reserved invoice that can be resumed and completed at any time",
       "type": "object",
       "properties": {
         "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
         "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxRate": { "type": "number" },
         "total": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "payments": { "type": "array" },
+        "paymentMethod": { "type": "string" },
+        "warehouseId": { "type": "string" },
+        "safeId": { "type": "string" },
+        "status": { "type": "string" },
         "note": { "type": "string" },
+        "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       }
     },
@@ -239,10 +254,44 @@
       "description": "System user",
       "type": "object",
       "properties": {
-        "username": { "type": "string" },
-        "role": { "type": "string" }
+        "username": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "manager", "accountant", "cashier", "employee"] },
+        "fullName": { "type": "string", "maxLength": 200 },
+        "warehouseId": { "type": "string" },
+        "safeId": { "type": "string" }
       },
       "required": ["username"]
+    },
+    "user_settings": {
+      "title": "User Settings",
+      "description": "Per-user system preferences and operational defaults saved individually for each role (General Manager, Branch Manager, Accountant, Cashier)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "manager", "accountant", "cashier", "employee"] },
+        "language": { "type": "string", "enum": ["ar", "en"] },
+        "accentColor": { "type": "string", "enum": ["indigo", "emerald", "rose", "amber", "slate", "violet"] },
+        "background": { "type": "string", "enum": ["default", "minimal", "dark"] },
+        "backgroundImage": { "type": "string" },
+        "showCharts": { "type": "boolean" },
+        "compactMode": { "type": "boolean" },
+        "defaultView": { "type": "string", "maxLength": 50 },
+        "defaultWarehouseId": { "type": "string", "maxLength": 128 },
+        "defaultSafeId": { "type": "string", "maxLength": 128 },
+        "defaultPaymentMethod": { "type": "string", "enum": ["cash", "card", "bank", "vodafone", "instapay"] },
+        "defaultTaxRate": { "type": "number" },
+        "maxDiscountPercent": { "type": "number" },
+        "autoPrintReceipt": { "type": "boolean" },
+        "preferredPrinterId": { "type": "string", "maxLength": 128 },
+        "showPosNumpad": { "type": "boolean" },
+        "defaultReportPeriod": { "type": "string", "enum": ["today", "week", "month", "year"] },
+        "lowStockAlertEnabled": { "type": "boolean" },
+        "lowStockThreshold": { "type": "number" },
+        "soundEffects": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "role"]
     },
     "fiscal_year": {
       "title": "Fiscal Year",
@@ -349,6 +398,45 @@
         "timestamp": { "type": "string", "format": "date-time" }
       },
       "required": ["action", "userId", "timestamp"]
+    },
+    "partner": {
+      "title": "Partner",
+      "description": "Business partner with share percentage, capital amount, linked safe, and linked warehouse",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 150 },
+        "percentage": { "type": "number" },
+        "capitalAmount": { "type": "number" },
+        "safeId": { "type": "string", "maxLength": 128 },
+        "safeName": { "type": "string", "maxLength": 150 },
+        "warehouseId": { "type": "string", "maxLength": 128 },
+        "warehouseName": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "percentage", "capitalAmount"]
+    },
+    "partner_transaction": {
+      "title": "Partner Transaction",
+      "description": "Financial ledger movement for a partner account (capital deposit, profit payout, withdrawal, loan, repayment, expense)",
+      "type": "object",
+      "properties": {
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "partnerName": { "type": "string", "maxLength": 150 },
+        "type": { "type": "string", "enum": ["capital_deposit", "profit_payout", "withdrawal", "loan_in", "loan_repayment", "expense"] },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "safeId": { "type": "string", "maxLength": 128 },
+        "safeName": { "type": "string", "maxLength": 150 },
+        "syncWithSafe": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["partnerId", "type", "amount", "date"]
     }
   },
   "firestore": {
@@ -372,9 +460,12 @@
     "/tax_settings/config": { "schema": "tax_settings", "description": "VAT settings" },
     "/invoice_settings/config": { "schema": "invoice_settings", "description": "Invoice and document settings" },
     "/users/{id}": { "schema": "user", "description": "App users" },
+    "/user_settings/{userId}": { "schema": "user_settings", "description": "Per-user system preferences and role defaults" },
     "/customers/{id}": { "schema": "customer", "description": "Manage customers" },
     "/suppliers/{id}": { "schema": "supplier", "description": "Manage suppliers" },
     "/expenses/{id}": { "schema": "expense", "description": "Manage business expenses" },
-    "/held_sales/{id}": { "schema": "held_sale", "description": "Parked transactions" }
+    "/held_sales/{id}": { "schema": "held_sale", "description": "Parked transactions" },
+    "/partners/{id}": { "schema": "partner", "description": "Business partners with percentages, capital, safes, and warehouses" },
+    "/partner_transactions/{id}": { "schema": "partner_transaction", "description": "Partner account ledger movements" }
   }
 }

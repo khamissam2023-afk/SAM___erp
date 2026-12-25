@@ -1,20 +1,24 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Tajawal", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-primary: #6366f1; /* Indigo 500 */
+  --color-primary: #0d9488; /* Teal 600 */
   --color-secondary: #0f172a; /* Slate 900 */
 }
 
 @layer base {
   html {
-    @apply font-sans bg-[#F8FAFC] text-slate-900 antialiased;
+    @apply font-sans bg-[#ECF7F3] text-slate-900 antialiased;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
   
   body {
     @apply selection:bg-indigo-100 selection:text-indigo-900;
+    overflow-x: hidden;
+    overscroll-behavior-y: none;
   }
 
   /* Custom scrollbar for a cleaner look */
@@ -30,6 +34,19 @@
   }
 }
 
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+}
+
 @layer components {
   .glass-card {
     @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-xl shadow-slate-200/40;
@@ -41,5 +58,28 @@
   
   .input-field {
     @apply w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-900;
+  }
+
+  /* Clear visible vertical scrollbar for POS sidebars (Categories, Products, Sales Cart) */
+  .pos-scrollbar {
+    scrollbar-width: auto;
+    scrollbar-color: #94a3b8 #f1f5f9;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pos-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .pos-scrollbar::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 9999px;
+  }
+  .pos-scrollbar::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 9999px;
+    border: 2px solid #f1f5f9;
+  }
+  .pos-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #10b981;
   }
 }

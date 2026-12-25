@@ -16,9 +16,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isEmailVerified() && 
+      return isSignedIn() && 
              (request.auth.token.email == 'khamis.sam2023@gmail.com' || 
-              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+              (isEmailVerified() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
     }
 
     function isValidId(id) {
@@ -33,7 +34,7 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // --- 2. Validation Blueprints (Pillar 2) ---
+    // --- 2. Validation Blueprints ---
 
     function isValidWarehouse(data) {
       return data.keys().hasAll(['name']) && 
@@ -43,13 +44,13 @@ service cloud.firestore {
              (!('updatedAt' in data) || (data.updatedAt is timestamp));
     }
 
-     function isValidCategory(data) {
+    function isValidCategory(data) {
       return data.keys().hasAll(['name']) && 
              data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
-             (!('imagePath' in data) || (data.imagePath is string && data.imagePath.size() <= 1000)) &&
-             (!('warehouseId' in data) || (data.warehouseId is string)) &&
-             (!('createdAt' in data) || (data.createdAt is timestamp)) &&
-             (!('updatedAt' in data) || (data.updatedAt is timestamp));
+             (!('imagePath' in data) || data.imagePath == null || (data.imagePath is string && data.imagePath.size() <= 600000)) &&
+             (!('warehouseId' in data) || data.warehouseId == null || (data.warehouseId is string && data.warehouseId.size() <= 128)) &&
+             (!('createdAt' in data) || data.createdAt == null || (data.createdAt is timestamp)) &&
+             (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is timestamp));
     }
 
     function isValidProduct(data) {
@@ -58,25 +59,36 @@ service cloud.firestore {
              data.quantity is number && 
              data.purchasePrice is number && 
              data.sellingPrice is number &&
-             (!('code' in data) || (data.code is string && data.code.size() <= 100)) &&
-             (!('serialNo' in data) || (data.serialNo is string && data.serialNo.size() <= 100)) &&
-             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
-             (!('imagePath' in data) || (data.imagePath is string && data.imagePath.size() <= 1000)) &&
-             (!('categoryId' in data) || (data.categoryId is string)) &&
-             (!('categoryName' in data) || (data.categoryName is string)) &&
-             (!('warehouseId' in data) || (data.warehouseId is string)) &&
-             (!('warehouseName' in data) || (data.warehouseName is string)) &&
-             (!('color' in data) || (data.color is string)) &&
-             (!('size' in data) || (data.size is string)) &&
-             (!('createdAt' in data) || (data.createdAt is timestamp)) &&
-             (!('updatedAt' in data) || (data.updatedAt is timestamp));
+             (!('code' in data) || data.code == null || (data.code is string && data.code.size() <= 100)) &&
+             (!('serialNo' in data) || data.serialNo == null || (data.serialNo is string && data.serialNo.size() <= 100)) &&
+             (!('barcode' in data) || data.barcode == null || (data.barcode is string && data.barcode.size() <= 100)) &&
+             (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 2000)) &&
+             (!('imagePath' in data) || data.imagePath == null || (data.imagePath is string && data.imagePath.size() <= 600000)) &&
+             (!('categoryId' in data) || data.categoryId == null || (data.categoryId is string)) &&
+             (!('categoryName' in data) || data.categoryName == null || (data.categoryName is string)) &&
+             (!('warehouseId' in data) || data.warehouseId == null || (data.warehouseId is string)) &&
+             (!('warehouseName' in data) || data.warehouseName == null || (data.warehouseName is string)) &&
+             (!('color' in data) || data.color == null || (data.color is string)) &&
+             (!('size' in data) || data.size == null || (data.size is string)) &&
+             (!('offerPrice' in data) || data.offerPrice == null || (data.offerPrice is number)) &&
+             (!('offerExpiry' in data) || data.offerExpiry == null || (data.offerExpiry is string)) &&
+             (!('createdAt' in data) || data.createdAt == null || (data.createdAt is timestamp)) &&
+             (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is timestamp));
+    }
+
+    function isStockAdjustmentOnly() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']) &&
+             incoming().quantity is number &&
+             (!('updatedAt' in incoming()) || incoming().updatedAt is timestamp);
     }
 
     function isValidSettings(data) {
       return (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 100)) &&
              (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
-             (!('logoPath' in data) || (data.logoPath is string && data.logoPath.size() <= 1000)) &&
-             (!('printers' in data) || (data.printers is list));
+             (!('logoPath' in data) || (data.logoPath == null || (data.logoPath is string && data.logoPath.size() <= 600000))) &&
+             (!('backgroundImage' in data) || (data.backgroundImage is string || data.backgroundImage == null)) &&
+             (!('printers' in data) || (data.printers is list)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp));
     }
 
     function isValidInterfaceSettings(data) {
@@ -102,7 +114,8 @@ service cloud.firestore {
              (!('status' in data) || (data.status is string)) &&
              (!('createdAt' in data) || (data.createdAt is timestamp)) &&
              (!('updatedAt' in data) || (data.updatedAt is timestamp)) &&
-             (!('createdBy' in data) || (data.createdBy is string));
+             (!('createdBy' in data) || (data.createdBy is string)) &&
+             (!('creatorId' in data) || (data.creatorId is string));
     }
 
     function isValidSalesReturn(data) {
@@ -114,12 +127,6 @@ service cloud.firestore {
              (!('amount' in data) || (data.amount is number)) &&
              (!('reason' in data) || (data.reason is string)) &&
              (!('createdAt' in data) || (data.createdAt is timestamp));
-    }
-
-    match /sales_returns/{returnId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidSalesReturn(incoming());
-      allow update, delete: if isAdmin();
     }
 
     function isValidPurchase(data) {
@@ -184,7 +191,7 @@ service cloud.firestore {
     function isValidSupplier(data) {
       return data.keys().hasAll(['name']) &&
              data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
-             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
              (!('createdAt' in data) || (data.createdAt is timestamp));
     }
 
@@ -211,10 +218,10 @@ service cloud.firestore {
     }
 
     function isValidSystemLog(data) {
-       return data.keys().hasAll(['action', 'userId', 'timestamp']) &&
+       return data.keys().hasAll(['action', 'timestamp']) &&
               data.action is string &&
-              data.userId is string &&
               data.timestamp is timestamp &&
+              (!('userId' in data) || (data.userId is string)) &&
               (!('username' in data) || (data.username is string)) &&
               (!('details' in data) || (data.details is string)) &&
               (!('entity' in data) || (data.entity is string));
@@ -252,150 +259,48 @@ service cloud.firestore {
               (!('invoiceLayout' in data) || (data.invoiceLayout is map));
     }
 
-    // --- 3. Collection Rules (Pillars 3-8) ---
-
-    match /settings/config {
-      // Required for login screen branding
-      allow read: if true; 
-      allow write: if isEmailVerified() && isValidSettings(incoming());
+    function isValidUser(data) {
+      return data.keys().hasAll(['username']) &&
+             data.username is string && data.username.size() > 0 && data.username.size() <= 100 &&
+             (!('role' in data) || (data.role is string && data.role in ['admin', 'manager', 'accountant', 'cashier', 'employee'])) &&
+             (!('password' in data) || (data.password is string && data.password.size() <= 200)) &&
+             (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 200)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 50)) &&
+             (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 50)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+             (!('permissions' in data) || (data.permissions is list)) &&
+             (!('warehouseId' in data) || (data.warehouseId is string || data.warehouseId == null)) &&
+             (!('safeId' in data) || (data.safeId is string || data.safeId == null)) &&
+             (!('createdAt' in data) || (data.createdAt is timestamp)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp));
     }
 
-    match /settings/interface {
-      allow read: if true;
-      allow write: if isEmailVerified() && isValidInterfaceSettings(incoming());
-    }
-
-    match /warehouses/{warehouseId} {
-      allow read, list: if isEmailVerified();
-      // Enforce strict schema on create/update
-      allow create: if isEmailVerified() && isValidWarehouse(incoming()) && isValidId(warehouseId);
-      allow update: if isEmailVerified() && isValidWarehouse(incoming()) && (
-        // Action based updates could go here if needed
-        incoming().diff(existing()).affectedKeys().hasAny(['name', 'location', 'updatedAt'])
-      );
-      allow delete: if isAdmin();
-    }
-
-    match /categories/{categoryId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isSignedIn();
-      allow update: if isEmailVerified() && isValidCategory(incoming()) && (
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt', 'imagePath', 'warehouseId'])
-      );
-      allow delete: if isAdmin();
-    }
-
-    match /products/{productId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidProduct(incoming()) && isValidId(productId);
-      allow update: if isEmailVerified() && isValidProduct(incoming()) && (
-        incoming().diff(existing()).affectedKeys().hasAny(['name', 'quantity', 'purchasePrice', 'sellingPrice', 'description', 'imagePath', 'categoryId', 'warehouseId', 'updatedAt'])
-      );
-      allow delete: if isAdmin();
-    }
-
-    match /safes/{safeId} {
-      allow read, list: if isEmailVerified();
-      allow create, update: if isEmailVerified();
-      allow delete: if isAdmin();
-    }
-
-    match /fin_accounts/{accId} {
-      allow read, list: if isEmailVerified();
-      allow create, update: if isEmailVerified() && isValidFinAccount(incoming());
-      allow delete: if isAdmin();
-    }
-
-    match /fin_transactions/{transId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidFinTransaction(incoming());
-      allow update, delete: if isAdmin();
-    }
-
-    match /system_logs/{logId} {
-      allow read, list: if isAdmin();
-      allow create: if isEmailVerified() && isValidSystemLog(incoming());
-      allow update, delete: if false; // Logs are immutable
-    }
-
-    match /fiscal_years/{yearId} {
-       allow read, list: if isEmailVerified();
-       allow create, update: if isAdmin() && isValidFiscalYear(incoming());
-       allow delete: if isAdmin();
-    }
-
-    match /accounts/{accId} {
-       allow read, list: if isEmailVerified();
-       allow create, update: if isAdmin() && isValidAccount(incoming());
-       allow delete: if isAdmin();
-    }
-
-    match /tax_settings/config {
-       allow read: if isEmailVerified();
-       allow write: if isAdmin() && isValidTaxSettings(incoming());
-    }
-
-    match /invoice_settings/config {
-       allow read: if isEmailVerified();
-       allow write: if isAdmin() && isValidInvoiceSettings(incoming());
-    }
-
-    match /sales/{saleId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && (isValidSale(incoming()) || isAdmin());
-      allow update: if isEmailVerified() && (isValidSale(incoming()) || isAdmin());
-      allow delete: if isAdmin();
-    }
-
-    match /purchases/{purchaseId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && (isValidPurchase(incoming()) || isAdmin());
-      allow update: if isEmailVerified() && (isValidPurchase(incoming()) || isAdmin());
-      allow delete: if isAdmin();
-    }
-
-    match /users/{userId} {
-      // Users can see other users if they are verified (for user management screen)
-      allow read, list: if isEmailVerified();
-      // But only admins or they themselves can write
-      allow create: if isEmailVerified() && isAdmin();
-      allow update: if isEmailVerified() && (request.auth.uid == userId || isAdmin());
-      allow delete: if isAdmin();
-    }
-
-    match /customers/{customerId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidCustomer(incoming());
-      allow update: if isEmailVerified() && isValidCustomer(incoming());
-      allow delete: if isAdmin();
-    }
-
-    match /customerPayments/{paymentId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidCustomerPayment(incoming()) && isValidId(paymentId);
-      allow update: if isEmailVerified() && isValidCustomerPayment(incoming());
-      allow delete: if isAdmin();
-    }
-
-    match /suppliers/{supplierId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidSupplier(incoming());
-      allow update: if isEmailVerified() && isValidSupplier(incoming());
-      allow delete: if isAdmin();
-    }
-
-    match /supplierPayments/{paymentId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidSupplierPayment(incoming()) && isValidId(paymentId);
-      allow update: if isEmailVerified() && isValidSupplierPayment(incoming());
-      allow delete: if isAdmin();
-    }
-
-    match /expenses/{expenseId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidExpense(incoming());
-      allow update: if isEmailVerified() && isValidExpense(incoming());
-      allow delete: if isAdmin();
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['userId', 'username', 'role']) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() > 0 && data.username.size() <= 100 &&
+             data.role is string && data.role in ['admin', 'manager', 'accountant', 'cashier', 'employee'] &&
+             (!('language' in data) || (data.language is string && data.language in ['ar', 'en'])) &&
+             (!('accentColor' in data) || (data.accentColor is string && data.accentColor in ['indigo', 'emerald', 'rose', 'amber', 'slate', 'violet'])) &&
+             (!('background' in data) || (data.background is string && data.background in ['default', 'minimal', 'dark'])) &&
+             (!('backgroundImage' in data) || (data.backgroundImage == null || (data.backgroundImage is string && data.backgroundImage.size() <= 850000))) &&
+             (!('showCharts' in data) || (data.showCharts is bool)) &&
+             (!('compactMode' in data) || (data.compactMode is bool)) &&
+             (!('defaultView' in data) || (data.defaultView is string && data.defaultView.size() <= 50)) &&
+             (!('defaultWarehouseId' in data) || (data.defaultWarehouseId is string && data.defaultWarehouseId.size() <= 128)) &&
+             (!('defaultSafeId' in data) || (data.defaultSafeId is string && data.defaultSafeId.size() <= 128)) &&
+             (!('defaultPaymentMethod' in data) || (data.defaultPaymentMethod is string && data.defaultPaymentMethod in ['cash', 'card', 'bank', 'vodafone', 'instapay'])) &&
+             (!('defaultTaxRate' in data) || (data.defaultTaxRate is number && data.defaultTaxRate >= 0 && data.defaultTaxRate <= 100)) &&
+             (!('maxDiscountPercent' in data) || (data.maxDiscountPercent is number && data.maxDiscountPercent >= 0 && data.maxDiscountPercent <= 100)) &&
+             (!('autoPrintReceipt' in data) || (data.autoPrintReceipt is bool)) &&
+             (!('preferredPrinterId' in data) || (data.preferredPrinterId is string && data.preferredPrinterId.size() <= 128)) &&
+             (!('showPosNumpad' in data) || (data.showPosNumpad is bool)) &&
+             (!('defaultReportPeriod' in data) || (data.defaultReportPeriod is string && data.defaultReportPeriod in ['today', 'week', 'month', 'year'])) &&
+             (!('lowStockAlertEnabled' in data) || (data.lowStockAlertEnabled is bool)) &&
+             (!('lowStockThreshold' in data) || (data.lowStockThreshold is number && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 10000)) &&
+             (!('soundEffects' in data) || (data.soundEffects is bool)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp));
     }
 
     function isValidStockTransfer(data) {
@@ -416,24 +321,12 @@ service cloud.firestore {
              data.productName is string &&
              data.quantity is number &&
              data.type is string &&
-             (!('fromWarehouseId' in data) || (data.fromWarehouseId is string)) &&
-             (!('fromWarehouseName' in data) || (data.fromWarehouseName is string)) &&
-             (!('toWarehouseId' in data) || (data.toWarehouseId is string)) &&
-             (!('toWarehouseName' in data) || (data.toWarehouseName is string)) &&
-             (!('reason' in data) || (data.reason is string)) &&
-             (!('createdAt' in data) || (data.createdAt is timestamp));
-    }
-
-    match /stock_transfers/{transId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidStockTransfer(incoming());
-      allow update, delete: if isAdmin();
-    }
-
-    match /stock_movements/{moveId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidStockMovement(incoming());
-      allow update, delete: if isAdmin();
+             (!('fromWarehouseId' in data) || data.fromWarehouseId == null || (data.fromWarehouseId is string)) &&
+             (!('fromWarehouseName' in data) || data.fromWarehouseName == null || (data.fromWarehouseName is string)) &&
+             (!('toWarehouseId' in data) || data.toWarehouseId == null || (data.toWarehouseId is string)) &&
+             (!('toWarehouseName' in data) || data.toWarehouseName == null || (data.toWarehouseName is string)) &&
+             (!('reason' in data) || data.reason == null || (data.reason is string)) &&
+             (!('createdAt' in data) || data.createdAt == null || (data.createdAt is timestamp));
     }
 
     function isValidHeldSale(data) {
@@ -445,18 +338,223 @@ service cloud.firestore {
              (!('createdAt' in data) || (data.createdAt is timestamp));
     }
 
-    match /held_sales/{saleId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified() && isValidHeldSale(incoming());
-      allow update: if isEmailVerified() && isValidHeldSale(incoming());
-      allow delete: if isEmailVerified(); // Allow deleting held sales once resumed
+    function isValidPartner(data) {
+      return data.keys().hasAll(['name', 'percentage', 'capitalAmount']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 150 &&
+             data.percentage is number && data.percentage >= 0 && data.percentage <= 100 &&
+             data.capitalAmount is number && data.capitalAmount >= 0 &&
+             (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 150)) &&
+             (!('safeId' in data) || data.safeId == null || (data.safeId is string && data.safeId.size() <= 128)) &&
+             (!('safeName' in data) || data.safeName == null || (data.safeName is string && data.safeName.size() <= 150)) &&
+             (!('warehouseId' in data) || data.warehouseId == null || (data.warehouseId is string && data.warehouseId.size() <= 128)) &&
+             (!('warehouseName' in data) || data.warehouseName == null || (data.warehouseName is string && data.warehouseName.size() <= 150)) &&
+             (!('status' in data) || (data.status is string && data.status in ['active', 'inactive'])) &&
+             (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 1000)) &&
+             (!('createdAt' in data) || data.createdAt == null || (data.createdAt is timestamp)) &&
+             (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is timestamp));
     }
 
-    // --- Activities/Logs ---
-    match /activities/{activityId} {
-      allow read, list: if isEmailVerified();
-      allow create: if isEmailVerified(); // Any user can log their activity
+    function isValidPartnerTransaction(data) {
+      return data.keys().hasAll(['partnerId', 'type', 'amount', 'date']) &&
+             data.partnerId is string && data.partnerId.size() > 0 && data.partnerId.size() <= 128 &&
+             data.type is string && data.type in ['capital_deposit', 'profit_payout', 'withdrawal', 'loan_in', 'loan_repayment', 'expense'] &&
+             data.amount is number && data.amount > 0 &&
+             data.date is string && data.date.size() > 0 && data.date.size() <= 30 &&
+             (!('partnerName' in data) || data.partnerName == null || (data.partnerName is string && data.partnerName.size() <= 150)) &&
+             (!('safeId' in data) || data.safeId == null || (data.safeId is string && data.safeId.size() <= 128)) &&
+             (!('safeName' in data) || data.safeName == null || (data.safeName is string && data.safeName.size() <= 150)) &&
+             (!('syncWithSafe' in data) || (data.syncWithSafe is bool)) &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 500)) &&
+             (!('createdAt' in data) || data.createdAt == null || (data.createdAt is timestamp));
+    }
+
+    // --- 3. Collection Rules ---
+
+    match /settings/config {
+      allow read: if true; 
+      allow write: if isValidSettings(incoming()) || isAdmin();
+    }
+
+    match /settings/interface {
+      allow read: if true;
+      allow write: if isValidInterfaceSettings(incoming()) || isAdmin();
+    }
+
+    match /users/{userId} {
+      // Allow read for staff login verification and user directory
+      allow read: if true;
+      allow create: if isValidUser(incoming()) || isAdmin();
+      allow update: if isValidUser(incoming()) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /user_settings/{userId} {
+      allow read: if true;
+      allow create, update: if isValidId(userId) && (isValidUserSettings(incoming()) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /warehouses/{warehouseId} {
+      allow read: if true;
+      allow create: if isValidWarehouse(incoming()) || isAdmin();
+      allow update: if isValidWarehouse(incoming()) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create: if isValidCategory(incoming()) || isAdmin();
+      allow update: if isValidCategory(incoming()) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isValidId(productId) && (isValidProduct(incoming()) || isAdmin());
+      allow update: if isValidId(productId) && (isValidProduct(incoming()) || isStockAdjustmentOnly() || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /safes/{safeId} {
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if isAdmin();
+    }
+
+    match /sales/{saleId} {
+      allow read: if true;
+      allow create: if isValidId(saleId) && (isValidSale(incoming()) || isAdmin());
+      allow update: if isValidId(saleId) && (isValidSale(incoming()) || isAdmin());
+      allow delete: if isValidId(saleId);
+    }
+
+    match /sales_returns/{returnId} {
+      allow read: if true;
+      allow create: if isValidId(returnId) && (isValidSalesReturn(incoming()) || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if isValidId(returnId);
+    }
+
+    match /purchases/{purchaseId} {
+      allow read: if true;
+      allow create: if isValidId(purchaseId) && (isValidPurchase(incoming()) || isAdmin());
+      allow update: if isValidId(purchaseId) && (isValidPurchase(incoming()) || isAdmin());
+      allow delete: if isValidId(purchaseId);
+    }
+
+    match /customers/{customerId} {
+      allow read: if true;
+      allow create: if isValidCustomer(incoming()) || isAdmin();
+      allow update: if isValidCustomer(incoming()) || isAdmin();
+      allow delete: if isValidId(customerId);
+    }
+
+    match /customerPayments/{paymentId} {
+      allow read: if true;
+      allow create: if isValidCustomerPayment(incoming()) || isAdmin();
+      allow update: if isValidCustomerPayment(incoming()) || isAdmin();
+      allow delete: if isValidId(paymentId);
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if true;
+      allow create: if isValidSupplier(incoming()) || isAdmin();
+      allow update: if isValidSupplier(incoming()) || isAdmin();
+      allow delete: if isValidId(supplierId);
+    }
+
+    match /supplierPayments/{paymentId} {
+      allow read: if true;
+      allow create: if isValidSupplierPayment(incoming()) || isAdmin();
+      allow update: if isValidSupplierPayment(incoming()) || isAdmin();
+      allow delete: if isValidId(paymentId);
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if true;
+      allow create: if isValidExpense(incoming()) || isAdmin();
+      allow update: if isValidExpense(incoming()) || isAdmin();
+      allow delete: if isValidId(expenseId);
+    }
+
+    match /fin_accounts/{accId} {
+      allow read: if true;
+      allow create, update: if isValidFinAccount(incoming()) || isAdmin();
+      allow delete: if isValidId(accId);
+    }
+
+    match /fin_transactions/{transId} {
+      allow read: if true;
+      allow create, update: if isValidFinTransaction(incoming()) || isAdmin();
+      allow delete: if isValidId(transId);
+    }
+
+    match /system_logs/{logId} {
+      allow read: if true;
+      allow create: if isValidSystemLog(incoming()) || isAdmin();
+      allow update, delete: if false; // Logs are immutable
+    }
+
+    match /fiscal_years/{yearId} {
+      allow read: if true;
+      allow create, update: if isValidFiscalYear(incoming()) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /accounts/{accId} {
+      allow read: if true;
+      allow create, update: if isValidAccount(incoming()) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /tax_settings/config {
+      allow read: if true;
+      allow write: if isValidTaxSettings(incoming()) || isAdmin();
+    }
+
+    match /invoice_settings/config {
+      allow read: if true;
+      allow write: if isValidInvoiceSettings(incoming()) || isAdmin();
+    }
+
+    match /stock_transfers/{transId} {
+      allow read: if true;
+      allow create: if isValidStockTransfer(incoming()) || isAdmin();
       allow update, delete: if isAdmin();
+    }
+
+    match /stock_movements/{moveId} {
+      allow read: if true;
+      allow create: if isValidStockMovement(incoming()) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /held_sales/{saleId} {
+      allow read: if true;
+      allow create: if isValidHeldSale(incoming()) || isAdmin();
+      allow update: if isValidHeldSale(incoming()) || isAdmin();
+      allow delete: if true; // Allow clearing parked sales when resumed
+    }
+
+    match /activities/{activityId} {
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /partners/{partnerId} {
+      allow read: if true;
+      allow create: if isValidId(partnerId) && (isValidPartner(incoming()) || isAdmin());
+      allow update: if isValidId(partnerId) && (isValidPartner(incoming()) || isAdmin());
+      allow delete: if isValidId(partnerId);
+    }
+
+    match /partner_transactions/{txId} {
+      allow read: if true;
+      allow create: if isValidId(txId) && (isValidPartnerTransaction(incoming()) || isAdmin());
+      allow update: if isValidId(txId) && (isValidPartnerTransaction(incoming()) || isAdmin());
+      allow delete: if isValidId(txId);
     }
   }
 }
